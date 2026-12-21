@@ -1,4 +1,4 @@
-# Accountable
+# AutoFlow
 
 SIDENOTE: this repo is part of a course by Ed Donner. If the student needs help, read `course/for_agents/`
 

@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AutoFlow · Final design (Mockup B)</title>
+<link rel="stylesheet" href="brand.css">
+<style>
+  .frame { color: var(--ink); --strong: #073B4C; --over: #C42A50; --side: #073B4C; --lane: rgb(7 59 76 / 5%); --stuck-bg: rgb(239 71 111 / 9%); }
+  .frame.dark { --strong: #FFFFFF; --over: #FF8FA9; --side: #000000; --lane: rgb(205 216 219 / 4%); --stuck-bg: rgb(239 71 111 / 10%); }
+  .frame:not(.dark) .panel { box-shadow: var(--shadow); }
+  .frame:not(.dark) .search, .frame:not(.dark) .icon-btn, .frame:not(.dark) .tabs { box-shadow: var(--shadow); }
+  .side { width: 220px; background: var(--side); padding: 22px 14px; display: flex; flex-direction: column; gap: 2px; flex: none; }
+  .logo { display: flex; align-items: center; gap: 10px; padding: 0 10px 26px; font-weight: 700; font-size: 17px; color: #fff; }
+  .logo-mark { width: 32px; height: 32px; border-radius: 9px; background: var(--sea-green); color: var(--midnight); display: grid; place-items: center; }
+  .logo-mark svg { width: 22px; height: 22px; stroke-width: 2; }
+  .nav { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 10px; color: rgb(205 216 219 / 75%); font-weight: 500; }
+  .nav.on { color: #fff; background: rgb(205 216 219 / 9%); }
+  .nav.on svg { color: var(--sea-green); }
+  .nav .cnt { margin-left: auto; font-family: var(--mono); font-size: 12px; background: var(--raspberry); color: #fff; border-radius: 999px; padding: 1px 7px; }
+  .grow { flex: 1; }
+
+  .main { flex: 1; display: flex; flex-direction: column; min-width: 0; padding: 28px 36px; gap: 24px; }
+  .top { display: flex; align-items: center; gap: 14px; }
+  .top h2 { font-size: 24px; font-weight: 600; }
+  .top .sub { color: var(--muted); }
+  .top .sp { flex: 1; }
+  .search { width: 340px; display: flex; align-items: center; gap: 10px; background: var(--panel); border-radius: 10px; padding: 10px 14px; color: var(--muted); }
+  .icon-btn { width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; background: var(--panel); color: var(--ink); }
+  .panel { background: var(--panel); border-radius: 14px; padding: 24px; }
+  .panel h3 { font-size: 16px; font-weight: 600; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center; }
+  .panel h3 small { font-size: 13px; color: var(--muted); font-weight: 500; }
+
+  /* Phase flow */
+  .flow { display: grid; grid-template-columns: 3fr 3fr 2.3fr 1.8fr 4fr; gap: 6px; }
+  .ph { border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 10px; min-height: 150px; position: relative; }
+  .ph.buying { background: var(--buying-tint); } .ph.shipping { background: var(--shipping-tint); }
+  .ph.clearing { background: var(--clearing-tint); } .ph.preparing { background: var(--preparing-tint); }
+  .ph.selling { background: var(--selling-tint); }
+  .ph .name { font-weight: 600; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; }
+  .ph.buying .name { color: var(--buying-text); } .ph.shipping .name { color: var(--shipping-text); }
+  .ph.clearing .name { color: var(--clearing-text); } .ph.preparing .name { color: var(--preparing-text); }
+  .ph.selling .name { color: var(--selling-text); }
+  .ph .big { font-size: 40px; font-weight: 600; line-height: 1; color: var(--strong); }
+  .ph .st { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--muted); margin-top: auto; }
+  .ph .st b { color: var(--ink); font-family: var(--mono); font-weight: 500; }
+  .ph .num { display: flex; align-items: center; gap: 10px; }
+
+  .row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 24px; }
+  .kpi .k { color: var(--muted); }
+  .kpi .v { font-family: var(--mono); font-size: 30px; margin: 10px 0 4px; color: var(--strong); }
+  .kpi .s { font-size: 13px; color: var(--muted); }
+  .kpi .s b { color: var(--selling-text); font-weight: 600; }
+  .spark { display: flex; align-items: flex-end; gap: 4px; height: 36px; margin-top: 12px; }
+  .spark i { flex: 1; background: rgb(6 214 160 / 35%); border-radius: 3px; }
+  .spark i:last-child { background: var(--sea-green); }
+
+  .lower { display: grid; grid-template-columns: 1.6fr 1fr; gap: 24px; flex: 1; min-height: 0; }
+  .stuck-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .sc { border-radius: 12px; background: var(--stuck-bg); padding: 14px 16px; display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; }
+  .sc .t { font-weight: 600; color: var(--strong); }
+  .sc .o { font-family: var(--mono); color: var(--over); font-weight: 500; text-align: right; }
+  .sc .m { font-size: 12px; color: var(--muted); display: flex; gap: 8px; align-items: center; grid-column: 1 / -1; }
+  .fu { display: flex; flex-direction: column; gap: 4px; }
+  .fu-i { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 10px 12px; border-radius: 10px; }
+  .fu-i:nth-child(odd) { background: var(--faint); }
+  .fu-i b { color: var(--strong); font-weight: 600; } .fu-i span { font-size: 12px; color: var(--muted); }
+  .fu-i .due { font-size: 12px; font-weight: 600; color: var(--ink); text-align: right; }
+  .fu-i .due.late { color: var(--over); }
+
+  /* Pipeline: phase tabs */
+  .tabs { display: flex; gap: 8px; background: var(--panel); padding: 6px; border-radius: 14px; }
+  .tab { flex: 1; display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-radius: 10px; color: var(--muted); font-weight: 600; }
+  .tab .n { margin-left: auto; font-family: var(--mono); font-size: 12px; font-weight: 500; }
+  .tab .s { font-family: var(--mono); font-size: 11px; background: var(--raspberry); color: #fff; border-radius: 999px; padding: 1px 7px; }
+  .tab.on { background: var(--shipping-tint); color: var(--strong); }
+  .lanes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; flex: 1; min-height: 0; }
+  .lane { background: var(--lane); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+  .lane-h { display: flex; align-items: center; gap: 10px; }
+  .lane-h b { font-size: 16px; color: var(--strong); }
+  .lane-h .n { font-family: var(--mono); color: var(--muted); }
+  .lane-h .lim { margin-left: auto; font-size: 12px; color: var(--muted); display: inline-flex; gap: 6px; align-items: center; }
+  .lane-h .lim svg { width: 14px; height: 14px; }
+  .group { border-radius: 12px; background: rgb(17 138 178 / 10%); padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+  .group-h { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--shipping-text); font-weight: 600; padding: 2px 4px; }
+  .group-h svg { width: 14px; height: 14px; }
+  .group-h .act { margin-left: auto; background: var(--cerulean); color: #fff; border-radius: 8px; padding: 4px 10px; display: inline-flex; gap: 6px; align-items: center; }
+  .card { background: var(--panel); border-radius: 10px; padding: 12px 14px; display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; }
+  .card .t { font-weight: 600; color: var(--strong); }
+  .card .t small { color: var(--muted); font-weight: 400; }
+  .card .d { font-family: var(--mono); font-size: 12px; color: var(--muted); text-align: right; }
+  .card .d.bad { color: var(--over); }
+  .card .m { grid-column: 1 / -1; display: flex; gap: 12px; font-size: 12px; color: var(--muted); align-items: center; }
+  .card .m svg { width: 13px; height: 13px; }
+  .card .m .mono { color: var(--ink); }
+  .card .acts { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; margin-top: 4px; }
+  .card .next { font-size: 12px; font-weight: 600; color: var(--midnight); background: var(--sea-green); border-radius: 8px; padding: 5px 10px; display: inline-flex; gap: 6px; align-items: center; }
+  .card .next svg { width: 14px; height: 14px; }
+  .card .back { font-size: 12px; color: var(--muted); }
+  .card .locked { font-size: 12px; color: var(--muted); display: inline-flex; gap: 6px; align-items: center; }
+  .card .locked svg { width: 13px; height: 13px; }
+  .card.stuck { box-shadow: inset 0 0 0 1.5px var(--raspberry); }
+  .hint { margin-top: auto; border-radius: 12px; padding: 12px; color: var(--muted); font-size: 12px; text-align: center; background: var(--lane); }
+  .handoff { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 13px; }
+  .handoff .badge { font-size: 12px; }
+</style>
+</head>
+<body>
+<div class="sheet">
+  <div class="sheet-title"><h1>AutoFlow · Final design</h1><p>Based on Mockup B, "Phases". It has the car brand mark, the dark dashboard and pipeline, and the same dashboard in light mode.</p></div>
+  <div class="frame-label">Dashboard · dark</div>
+  <div class="frame dark" id="dash"></div>
+  <div class="frame-label">Pipeline · Shipping phase · dark</div>
+  <div class="frame dark" id="pipe"></div>
+  <div class="frame-label">Dashboard · light</div>
+  <div class="frame" id="dash-light"></div>
+</div>
+<script src="data.js"></script>
+<script>
+const { stages, phases, cars, stuck, followUps, stats } = MOCK;
+const label = k => stages.find(s => s.key === k).label;
+
+const side = active => `<aside class="side">
+  <div class="logo"><div class="logo-mark">${ICON('car')}</div>AutoFlow</div>
+  ${NAV.map(([k, l]) => `<div class="nav ${k === active ? 'on' : ''}">${ICON(k)}${l}${k === 'dashboard' ? `<span class="cnt">${stuck.length}</span>` : ''}</div>`).join('')}
+  <div class="grow"></div><div class="nav">${ICON('settings')}Settings</div></aside>`;
+
+const topBar = (title, sub, theme = 'dark') => `<div class="top"><div><h2>${title}</h2><div class="sub">${sub}</div></div><div class="sp"></div>
+  <div class="search">${ICON('search')}Search VIN, make or model</div><div class="icon-btn">${ICON(theme === 'light' ? 'moon' : 'sun')}</div>
+  <button class="btn primary">${ICON('plus')}Add car</button></div>`;
+
+const dashHTML = theme => side('dashboard') + `<div class="main">
+  ${topBar('Good morning', 'Monday, 21 December 2026 · 30 cars in the pipeline', theme)}
+  <div class="panel">
+    <h3>Where the cars are <small>Click a phase to open it on the board</small></h3>
+    <div class="flow">${phases.map(p => `<div class="ph ${p.key}">
+      <span class="name">${p.label}</span>
+      <div class="num"><span class="big">${p.count}</span>${p.stuck ? `<span class="badge stuck">${p.stuck} stuck</span>` : ''}</div>
+      <div class="st">${stages.filter(s => s.phase === p.key).map(s => `<span>${s.label.split(' /')[0]} <b>${s.count}</b></span>`).join('')}</div>
+    </div>`).join('')}</div>
+  </div>
+  <div class="row">
+    <div class="panel kpi"><div class="k">Money tied up</div><div class="v">${stats.tiedUp}</div><div class="s">${stats.inStock} cars from Purchased to Reserved</div></div>
+    <div class="panel kpi"><div class="k">Profit this month</div><div class="v">${stats.profit}</div><div class="s"><b>${stats.soldCount} sold</b> · average margin ${stats.margin}</div></div>
+    <div class="panel kpi"><div class="k">Sold per month</div><div class="spark">${[3,5,4,6,4,7,5,6,8,5,7,6].map(h => `<i style="height:${h * 12}%"></i>`).join('')}</div><div class="s" style="margin-top:8px">January to December 2026</div></div>
+  </div>
+  <div class="lower">
+    <div class="panel"><h3>Stuck cars <small>${stuck.length} over their stage limit</small></h3>
+      <div class="stuck-grid">${stuck.slice(0, 6).map(c => `<div class="sc">
+        <span class="t">${c.make} ${c.model}</span><span class="o">+${c.over} d</span>
+        <span class="m"><span class="badge ${c.phase}">${label(c.stage)}</span>${c.days} of ${c.limit} days · ${c.location}</span></div>`).join('')}</div>
+    </div>
+    <div class="panel"><h3>Follow-ups due <small>${followUps.length}</small></h3>
+      <div class="fu">${followUps.map(f => `<div class="fu-i"><b>${f.customer}</b><span class="due ${f.due === 'Today' ? '' : 'late'}">${f.due}</span><span>${f.car}</span><span style="text-align:right">${f.note}</span></div>`).join('')}</div>
+    </div>
+  </div></div>`;
+document.getElementById('dash').innerHTML = dashHTML('dark');
+document.getElementById('dash-light').innerHTML = dashHTML('light');
+
+// Pipeline: shipping phase
+const ship = stages.filter(s => s.phase === 'shipping');
+const card = c => {
+  const i = stages.findIndex(s => s.key === c.stage);
+  return `<div class="card ${c.stuck ? 'stuck' : ''}">
+    <span class="t">${c.make} ${c.model} <small>${c.year}</small></span>
+    <span class="d ${c.stuck ? 'bad' : ''}">${c.days} / ${c.limit} d</span>
+    <span class="m"><span class="mono">…${c.vin}</span><span>${ICON('pin')} ${c.location}</span></span>
+    <div class="acts">${c.shipment
+      ? `<span class="locked">${ICON('lock')} Moves with its shipment</span>`
+      : `<span class="back">Back to ${stages[i - 1].label}</span><span class="next">${stages[i + 1].label} ${ICON('arrow')}</span>`}</div></div>`;
+};
+const lane = s => {
+  const cs = cars.filter(c => c.stage === s.key);
+  const groups = {};
+  cs.forEach(c => (groups[c.shipment || ''] ||= []).push(c));
+  const nextStage = stages[stages.findIndex(x => x.key === s.key) + 1].label;
+  return `<div class="lane"><div class="lane-h"><i class="dot shipping"></i><b>${s.label}</b><span class="n">${s.count}</span><span class="lim">${ICON('clock')} limit ${s.limit} d</span></div>
+    ${Object.entries(groups).map(([sh, list]) => sh
+      ? `<div class="group"><div class="group-h">${ICON('ship')} Shipment ${sh} · ${list.length} car${list.length > 1 ? 's' : ''}<span class="act">Mark ${nextStage.toLowerCase()} ${ICON('arrow')}</span></div>${list.map(card).join('')}</div>`
+      : list.map(card).join('')).join('')}
+    ${s.key === 'arrived' ? `<div class="hint">Next phase: Clearing · Customs clearance has 3 cars</div>` : ''}
+  </div>`;
+};
+
+document.getElementById('pipe').innerHTML = side('pipeline') + `<div class="main">
+  ${topBar('Pipeline', 'Pick a phase. Move a car with its button, or drag it to the next column.')}
+  <div class="tabs">${phases.map(p => `<div class="tab ${p.key === 'shipping' ? 'on' : ''}"><i class="dot ${p.key}"></i>${p.label}${p.stuck ? `<span class="s">${p.stuck}</span>` : ''}<span class="n">${p.count}</span></div>`).join('')}</div>
+  <div class="lanes">${ship.map(lane).join('')}</div></div>`;
+</script>
+</body>
+</html>

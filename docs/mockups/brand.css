@@ -1,0 +1,73 @@
+/* Brand tokens from docs/BRAND.md and docs/spec.md §6 */
+@import url('https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500&display=swap');
+
+:root {
+  --sea-green: #06D6A0;
+  --marigold: #FFC145;
+  --coral: #F78C6B;
+  --cerulean: #118AB2;
+  --raspberry: #EF476F;
+  --midnight: #073B4C;
+  --sea-mist: #CDD8DB;
+
+  --bg: #F0F4F5;
+  --panel: #FFFFFF;
+  --ink: #073B4C;
+  --muted: rgb(7 59 76 / 65%);
+  --faint: rgb(7 59 76 / 6%);
+  --shadow: 0 1px 2px rgb(7 59 76 / 6%), 0 4px 16px rgb(7 59 76 / 4%);
+
+  /* phase colors: solid (charts/dots), tint (badge fill), text (badge ink) */
+  --buying: #8AA3AB;     --buying-tint: rgb(7 59 76 / 10%);     --buying-text: #073B4C;
+  --shipping: #118AB2;   --shipping-tint: rgb(17 138 178 / 14%); --shipping-text: #0B6E8F;
+  --clearing: #FFC145;   --clearing-tint: rgb(255 193 69 / 24%); --clearing-text: #8A5F00;
+  --preparing: #F78C6B;  --preparing-tint: rgb(247 140 107 / 20%); --preparing-text: #A8401F;
+  --selling: #06D6A0;    --selling-tint: rgb(6 214 160 / 18%);   --selling-text: #04805F;
+
+  --sans: 'Instrument Sans', system-ui, sans-serif;
+  --serif: 'Instrument Serif', Georgia, serif;
+  --mono: 'JetBrains Mono', ui-monospace, monospace;
+}
+
+.dark {
+  --bg: #04232E;
+  --panel: #000000;
+  --ink: #CDD8DB;
+  --muted: rgb(205 216 219 / 65%);
+  --faint: rgb(205 216 219 / 7%);
+  --shadow: none;
+  --buying: #6F8C95;     --buying-tint: rgb(205 216 219 / 12%); --buying-text: #CDD8DB;
+  --shipping-tint: rgb(17 138 178 / 24%);  --shipping-text: #6CCBEA;
+  --clearing-tint: rgb(255 193 69 / 18%);  --clearing-text: #FFD47E;
+  --preparing-tint: rgb(247 140 107 / 20%); --preparing-text: #FFB39B;
+  --selling-tint: rgb(6 214 160 / 16%);    --selling-text: #5CEBC5;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: var(--sans); color: var(--ink); background: #DCE4E6; font-size: 14px; -webkit-font-smoothing: antialiased; }
+.mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+
+/* Mockup sheet: each frame is one app screen at 1440x900 */
+.sheet { padding: 40px; display: flex; flex-direction: column; gap: 40px; align-items: center; }
+.sheet-title { width: 1440px; display: flex; align-items: baseline; gap: 16px; color: var(--midnight); }
+.sheet-title h1 { font-family: var(--serif); font-weight: 400; font-size: 36px; }
+.sheet-title p { color: rgb(7 59 76 / 70%); }
+.frame-label { width: 1440px; font-weight: 600; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: rgb(7 59 76 / 60%); margin-bottom: -28px; }
+.frame { width: 1440px; height: 900px; background: var(--bg); border-radius: 14px; overflow: hidden; display: flex; box-shadow: 0 10px 40px rgb(7 59 76 / 15%); position: relative; }
+
+.badge { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.badge.buying { background: var(--buying-tint); color: var(--buying-text); }
+.badge.shipping { background: var(--shipping-tint); color: var(--shipping-text); }
+.badge.clearing { background: var(--clearing-tint); color: var(--clearing-text); }
+.badge.preparing { background: var(--preparing-tint); color: var(--preparing-text); }
+.badge.selling { background: var(--selling-tint); color: var(--selling-text); }
+.badge.stuck { background: var(--raspberry); color: #fff; }
+.dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: none; }
+.dot.buying { background: var(--buying); } .dot.shipping { background: var(--shipping); }
+.dot.clearing { background: var(--clearing); } .dot.preparing { background: var(--preparing); }
+.dot.selling { background: var(--selling); }
+
+.btn { font: inherit; font-weight: 600; border: 0; border-radius: 10px; padding: 9px 16px; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; }
+.btn.primary { background: var(--sea-green); color: var(--midnight); }
+.btn.ghost { background: var(--faint); color: var(--ink); }
+svg.i { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }

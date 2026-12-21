@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mockup A · Classic · AutoFlow</title>
+<link rel="stylesheet" href="brand.css">
+<style>
+  .side { width: 232px; background: var(--midnight); color: var(--sea-mist); padding: 24px 16px; display: flex; flex-direction: column; gap: 4px; flex: none; }
+  .logo { display: flex; align-items: center; gap: 10px; padding: 0 10px 24px; font-weight: 700; font-size: 18px; color: #fff; }
+  .logo-mark { width: 32px; height: 32px; border-radius: 9px; background: var(--sea-green); color: var(--midnight); display: grid; place-items: center; }
+  .logo-mark svg { width: 22px; height: 22px; stroke-width: 2; }
+  .nav { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 10px; color: rgb(205 216 219 / 80%); font-weight: 500; }
+  .nav.on { background: rgb(6 214 160 / 14%); color: #fff; }
+  .nav.on svg { color: var(--sea-green); }
+  .side .grow { flex: 1; }
+  .side .tag { font-family: var(--serif); font-style: italic; font-size: 15px; color: rgb(205 216 219 / 55%); padding: 12px; }
+
+  .main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  .top { height: 72px; display: flex; align-items: center; gap: 16px; padding: 0 32px; }
+  .search { flex: 1; max-width: 460px; display: flex; align-items: center; gap: 10px; background: var(--panel); border-radius: 10px; padding: 10px 14px; color: var(--muted); box-shadow: var(--shadow); }
+  .top .sp { flex: 1; }
+  .icon-btn { width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center; background: var(--panel); box-shadow: var(--shadow); color: var(--ink); }
+  .content { padding: 8px 32px 32px; display: flex; flex-direction: column; gap: 24px; flex: 1; min-height: 0; }
+  .head { display: flex; align-items: flex-end; justify-content: space-between; }
+  .head h2 { font-size: 24px; font-weight: 600; }
+  .head p { color: var(--muted); margin-top: 4px; }
+
+  .panel { background: var(--panel); border-radius: 12px; box-shadow: var(--shadow); padding: 24px; }
+  .panel h3 { font-size: 16px; font-weight: 600; display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+  .panel h3 a { font-size: 13px; font-weight: 600; color: var(--selling-text); }
+
+  .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 24px; }
+  .tile .k { color: var(--muted); font-weight: 500; }
+  .tile .v { font-size: 32px; font-weight: 600; margin: 8px 0 6px; letter-spacing: -.01em; }
+  .tile .v.mono { font-size: 28px; font-weight: 500; }
+  .tile .s { color: var(--muted); font-size: 13px; }
+  .tile .s b { color: var(--selling-text); }
+  .tile.alert .v { color: var(--raspberry); }
+
+  .grid2 { display: grid; grid-template-columns: 1fr 1.25fr; gap: 24px; flex: 1; min-height: 0; }
+  .bars { display: flex; flex-direction: column; gap: 7px; }
+  .bar-row { display: grid; grid-template-columns: 170px 1fr 28px; align-items: center; gap: 12px; font-size: 13px; }
+  .bar-row .lbl { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bar-track { height: 14px; border-radius: 7px; background: var(--faint); overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 7px; }
+  .bar-row .n { font-family: var(--mono); text-align: right; }
+  .legend { display: flex; gap: 16px; margin-top: 16px; font-size: 12px; color: var(--muted); }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; font-weight: 600; color: var(--muted); padding: 8px 10px; font-size: 12px; }
+  td { padding: 10px; white-space: nowrap; }
+  tbody tr:nth-child(odd) td { background: var(--faint); }
+  tbody tr td:first-child { border-radius: 8px 0 0 8px; } tbody tr td:last-child { border-radius: 0 8px 8px 0; }
+  .car b { font-weight: 600; } .car .mono { color: var(--muted); font-size: 12px; margin-left: 6px; }
+  .over { color: var(--raspberry); font-weight: 600; }
+  .r { text-align: right; }
+
+  /* Pipeline */
+  .toolbar { display: flex; gap: 10px; align-items: center; }
+  .chip { background: var(--panel); box-shadow: var(--shadow); border-radius: 999px; padding: 7px 14px; font-size: 13px; font-weight: 500; display: inline-flex; gap: 8px; align-items: center; }
+  .chip.on { background: var(--midnight); color: #fff; }
+  .board { display: flex; gap: 16px; overflow: hidden; flex: 1; min-height: 0; }
+  .col { width: 252px; flex: none; background: rgb(7 59 76 / 4%); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+  .col.dim { opacity: .45; }
+  .col.target { background: rgb(6 214 160 / 12%); outline: 2px dashed var(--sea-green); outline-offset: -2px; }
+  .col-h { display: flex; align-items: center; gap: 8px; padding: 4px 4px 6px; font-weight: 600; }
+  .col-h .n { margin-left: auto; font-family: var(--mono); font-size: 12px; color: var(--muted); background: var(--panel); border-radius: 999px; padding: 2px 8px; }
+  .col-h .lim { font-size: 11px; color: var(--muted); font-weight: 500; }
+  .card { background: var(--panel); border-radius: 10px; padding: 12px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 8px; }
+  .card.drag { transform: rotate(-2.5deg) translate(258px, 214px); box-shadow: 0 12px 30px rgb(7 59 76 / 22%); position: relative; z-index: 2; }
+  .card .t { font-weight: 600; }
+  .card .t small { font-weight: 400; color: var(--muted); }
+  .card .meta { display: flex; gap: 10px; align-items: center; font-size: 12px; color: var(--muted); }
+  .card .meta .mono { color: var(--ink); }
+  .card .foot { display: flex; align-items: center; justify-content: space-between; font-size: 12px; }
+  .card .move { color: var(--selling-text); font-weight: 600; display: inline-flex; align-items: center; gap: 4px; }
+  .card .move svg { width: 14px; height: 14px; }
+  .card .lock { display: inline-flex; gap: 4px; align-items: center; color: var(--shipping-text); font-weight: 600; }
+  .card .lock svg { width: 14px; height: 14px; }
+  .card.stuck-card { box-shadow: inset 0 0 0 2px var(--raspberry); }
+  .days { font-family: var(--mono); }
+  .days.bad { color: var(--raspberry); font-weight: 500; }
+</style>
+</head>
+<body>
+<div class="sheet">
+  <div class="sheet-title"><h1>Mockup A · Classic</h1><p>Dark sidebar, stat tiles, stage bar chart and a horizontal pipeline board. Light mode.</p></div>
+  <div class="frame-label">Dashboard</div>
+  <div class="frame" id="dash"></div>
+  <div class="frame-label">Pipeline</div>
+  <div class="frame" id="pipe"></div>
+</div>
+<script src="data.js"></script>
+<script>
+const { stages, phases, cars, stuck, followUps, stats } = MOCK;
+
+const shell = (active, body) => `
+  <aside class="side">
+    <div class="logo"><div class="logo-mark">${ICON('car')}</div>AutoFlow</div>
+    ${NAV.map(([k, l]) => `<div class="nav ${k === active ? 'on' : ''}">${ICON(k)}${l}</div>`).join('')}
+    <div class="grow"></div>
+    <div class="tag">Every car, start to finish.</div>
+    <div class="nav">${ICON('settings')}Settings</div>
+  </aside>
+  <div class="main">
+    <div class="top">
+      <div class="search">${ICON('search')}Search VIN, make or model</div>
+      <div class="sp"></div>
+      <div class="icon-btn">${ICON('moon')}</div>
+      <button class="btn primary">${ICON('plus')}Add car</button>
+    </div>
+    <div class="content">${body}</div>
+  </div>`;
+
+const max = Math.max(...stages.map(s => s.count));
+document.getElementById('dash').innerHTML = shell('dashboard', `
+  <div class="head"><div><h2>Dashboard</h2><p>Monday, 21 December 2026</p></div></div>
+  <div class="tiles">
+    <div class="panel tile"><div class="k">Cars in stock</div><div class="v">${stats.inStock}</div><div class="s">Purchased through Reserved</div></div>
+    <div class="panel tile"><div class="k">Money tied up</div><div class="v mono">${stats.tiedUp}</div><div class="s">Landed cost of unsold stock</div></div>
+    <div class="panel tile"><div class="k">Profit this month</div><div class="v mono">${stats.profit}</div><div class="s"><b>${stats.soldCount} cars sold</b> · margin ${stats.margin}</div></div>
+    <div class="panel tile alert"><div class="k">Stuck cars</div><div class="v">${stats.stuckCount}</div><div class="s">Over their stage limit</div></div>
+  </div>
+  <div class="grid2">
+    <div class="panel">
+      <h3>Cars by stage <a>Open inventory</a></h3>
+      <div class="bars">${stages.map(s => `
+        <div class="bar-row"><span class="lbl">${s.label}</span>
+          <div class="bar-track"><div class="bar-fill" style="width:${s.count / max * 100}%;background:var(--${s.phase})"></div></div>
+          <span class="n">${s.count}</span></div>`).join('')}
+      </div>
+      <div class="legend">${phases.map(p => `<span><i class="dot ${p.key}"></i>${p.label}</span>`).join('')}</div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:24px;min-height:0">
+      <div class="panel">
+        <h3>Stuck cars <a>See all ${stuck.length}</a></h3>
+        <table><thead><tr><th>Car</th><th>Stage</th><th class="r">Days</th><th class="r">Limit</th><th>Location</th></tr></thead><tbody>
+          ${stuck.slice(0, 5).map(c => `<tr>
+            <td class="car"><b>${c.make} ${c.model}</b><span class="mono">${c.vin}</span></td>
+            <td><span class="badge ${c.phase}">${stages.find(s => s.key === c.stage).label}</span></td>
+            <td class="r mono over">${c.days}</td><td class="r mono">${c.limit}</td><td>${c.location}</td></tr>`).join('')}
+        </tbody></table>
+      </div>
+      <div class="panel">
+        <h3>Follow-ups due <a>Open leads</a></h3>
+        <table><tbody>${followUps.slice(0, 3).map(f => `<tr><td><b>${f.customer}</b></td><td>${f.car}</td><td style="color:var(--muted)">${f.note}</td><td class="r ${f.due === 'Today' ? '' : 'over'}">${f.due}</td></tr>`).join('')}</tbody></table>
+      </div>
+    </div>
+  </div>`);
+
+const card = (c, extra = '') => {
+  const next = stages[stages.findIndex(s => s.key === c.stage) + 1];
+  return `<div class="card ${c.stuck ? 'stuck-card' : ''} ${extra}">
+    <div class="t">${c.make} ${c.model} <small>${c.year}</small></div>
+    <div class="meta">${c.vin ? `<span class="mono">…${c.vin}</span>` : '<span>No VIN yet</span>'}<span>${ICON('pin')}</span>${c.location}</div>
+    <div class="foot">
+      <span class="days ${c.stuck ? 'bad' : ''}">${c.days} d${c.stuck ? ' · <span class="badge stuck">Stuck</span>' : ''}</span>
+      ${c.shipment ? `<span class="lock">${ICON('lock')}${c.shipment}</span>` : next ? `<span class="move">${next.label.split(' ')[0]}${ICON('arrow')}</span>` : ''}
+    </div></div>`;
+};
+
+const shown = stages.slice(0, 5);
+document.getElementById('pipe').innerHTML = shell('pipeline', `
+  <div class="head"><div><h2>Pipeline</h2><p>${cars.length} active cars · drag a card to the next stage, or use its arrow</p></div>
+    <div class="toolbar"><span class="chip on">All</span><span class="chip">Stuck only · ${stuck.length}</span><span class="chip">${ICON('filter')}Make</span><span class="chip">${ICON('filter')}Location</span></div></div>
+  <div class="board">${shown.map((s, i) => {
+    const cs = cars.filter(c => c.stage === s.key);
+    const cls = i === 2 ? 'dim' : i === 3 ? 'target' : i < 2 ? 'dim' : '';
+    return `<div class="col ${cls}">
+      <div class="col-h"><i class="dot ${s.phase}"></i>${s.label}<span class="n">${s.count}</span></div>
+      ${cs.map((c, j) => card(c, s.key === 'paid' && j === 0 ? 'drag' : '')).join('')}
+    </div>`; }).join('')}
+  </div>`);
+// while dragging: source column normal, others dim, next column is the drop target
+document.querySelectorAll('#pipe .col')[2].classList.remove('dim');
+document.querySelectorAll('#pipe .col')[4].classList.add('dim');
+</script>
+</body>
+</html>

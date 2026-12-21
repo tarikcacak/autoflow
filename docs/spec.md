@@ -1,4 +1,4 @@
-# Spec: Car Import/Export CRM (MVP)
+# Spec: AutoFlow (MVP)
 
 This spec turns `docs/intent.md` into requirements and a design for the first version. The stack comes from `docs/TECH_STACK.md` and the look comes from `docs/BRAND.md`. If this spec and those documents disagree, the "Concerns" section says which one wins and why.
 
@@ -27,8 +27,7 @@ These need a decision or at least an acknowledgement before or during the build.
    **Default:** install the fonts from the `@fontsource` npm packages so they are bundled with the app.
 8. **VIN is unknown while a car is being sourced.** A listing may not show the VIN.
    **Default:** VIN is optional in Sourcing and required before a car can move to Purchased. It must be 17 characters (no I, O or Q) and unique across all cars that have not been dropped.
-9. **The product name is not settled.** `AGENTS.md` says "Accountable", the folder is `autoflow` and the intent says "Car Import/Export CRM".
-   **Default:** the UI shows "Accountable" until a name is chosen. It sits in a single constant.
+9. **Product name: settled.** The product is called **AutoFlow**. The docs were copied from another project and used an old name, which has been replaced everywhere. The name sits in a single constant in the frontend.
 10. **Profit from a kept deposit.** When a deal is cancelled and the deposit is kept, that money is real income but belongs to no sale.
     **Default:** record it on the cancelled sale and show it on the car's timeline. Leave it out of car profit and the dashboard profit total for now.
 
@@ -145,7 +144,7 @@ The API is JSON under `/api`. Errors look like `{ "error": { "code", "message", 
 
 | Area | Endpoints |
 |------|-----------|
-| Dashboard | `GET /dashboard`: counts per stage, money tied up, profit this month, stuck cars (top 20 by overdue days) |
+| Dashboard | `GET /dashboard`: counts per stage and per phase (with stuck counts), money tied up, profit this month, cars sold per month for the last 12 months, stuck cars (top 20 by overdue days), follow-ups due |
 | Cars | `GET /cars` (`q` matches VIN, make or model; filters `stage`, `make`, `year_from`, `year_to`, `location`, `status`, `stuck`) · `POST /cars` · `GET/PATCH/DELETE /cars/{id}` · `GET /cars/board` (active cars grouped by stage, as cards) |
 | Pipeline | `POST /cars/{id}/move` `{to_stage, note}` · `POST /cars/{id}/cancel-sale` `{deposit_outcome, note}` · `POST /cars/{id}/drop` `{reason}` · `POST /cars/{id}/restore` · `GET /cars/{id}/timeline` |
 | Costs | `GET/POST /cars/{id}/costs` · `PATCH/DELETE /costs/{id}` · `GET /cars/{id}/financials` (landed cost, breakdown by category, net sale, profit, margin) |
@@ -164,16 +163,30 @@ Every write that changes more than one row, such as a pipeline move, a sale or a
 
 ### Layout
 
-- A sidebar on the left with: Dashboard, Inventory, Pipeline, Shipments, Customers, Leads, Suppliers and, at the bottom, Settings. On phones it collapses into a top bar with a menu button.
-- A top bar holds a global search that matches VIN, make or model and jumps straight to a car, plus an **Add car** button and the dark mode toggle.
-- The content area has a page title, an action row and panels.
+The chosen direction is **Mockup B, "Phases"** (`docs/mockups/autoflow-final.html`). The other mockups (A and C) are kept for reference only.
+
+- **Brand mark:** at the top of the sidebar, a car icon in a 32 px Sea Green rounded square (9 px radius) with a Midnight line icon, followed by the word **AutoFlow** in Instrument Sans 700. There is no letter mark and no gradient.
+- **Sidebar** on the left with: Dashboard, Inventory, Pipeline, Shipments, Customers, Leads, Suppliers and, at the bottom, Settings. The Dashboard item carries a Raspberry badge with the number of stuck cars. On phones the sidebar collapses into a top bar with a menu button.
+- **Page header:** the page title and a one-line summary on the left. On the right are the global search (VIN, make or model, which jumps straight to a car), the light/dark toggle and **Add car**.
+- The content area holds panels.
 
 ### Dashboard
 
-- Three stat tiles: **Cars in stock** (active cars from Purchased through Reserved), **Money tied up (EUR)** and **Profit this month (EUR)**, with the number of cars sold.
-- **Cars by stage**: a horizontal bar chart with one bar per stage, colored by phase. Clicking a bar opens Inventory filtered to that stage.
-- **Stuck cars**: a table with the car, stage, days in stage, the limit and location, sorted by most overdue. Stuck rows carry a Raspberry "Stuck" badge.
-- **Follow-ups due**: leads with `follow_up_on` today or earlier.
+The title is a greeting ("Good morning") with the date and the number of cars in the pipeline beneath it.
+
+- **Where the cars are:** one panel with five phase blocks side by side (Buying, Shipping, Clearing, Preparing, Selling). Each block is tinted in its phase color and shows:
+  - the phase name;
+  - the number of cars, large;
+  - a Raspberry "N stuck" badge when any car in the phase is stuck;
+  - the count for each of its stages.
+
+  Each block's width follows how many stages it has. Clicking a block opens the Pipeline on that phase.
+- **Three stat panels:**
+  - **Money tied up (EUR)**, with how many cars it covers.
+  - **Profit this month (EUR)**, with the number sold and the average margin.
+  - **Sold per month**: a small bar chart of the last 12 months, with the current month highlighted.
+- **Stuck cars:** a two-column grid of cards sorted by most overdue. Each card shows the car, its days over the limit ("+11 d"), the stage badge, "days of limit" and the location. Clicking a card opens the car.
+- **Follow-ups due:** leads with `follow_up_on` today or earlier. Each shows the customer, the car, a note and when it was due, with overdue items in Raspberry.
 
 ### Inventory
 
@@ -183,10 +196,23 @@ Every write that changes more than one row, such as a pipeline move, a sale or a
 
 ### Pipeline board
 
-- One column per stage, scrolling sideways. Column headers show the stage name, a count and a phase color dot.
-- Each card shows make, model and year, the last 6 characters of the VIN, days in stage and location. It also shows a Stuck badge when stuck and a lock icon when held by a shipment.
-- Cards can be dragged only to the column next to them. Other columns dim while a card is being dragged. Dropping a card on Reserved, Sold or Delivered opens the matching form, and nothing moves until the form is saved.
-- Every card also has a "Move to {next stage}" button and a menu with the move back, so a move takes one click without dragging. On phones the board shows one stage at a time with a stage picker.
+- **Phase tabs** run across the top, one for each of the five phases. Each tab shows the phase color dot, the name, a Raspberry stuck count when there is one, and the number of cars. The selected phase is kept in the URL, and the board opens on the phase with the most stuck cars.
+- **Lanes:** the board shows the stages of the selected phase as side-by-side lanes. That is 1 to 4 lanes, so every lane fits without scrolling sideways. Each lane header shows the phase dot, the stage name, the count and the stuck limit ("limit 14 d").
+- **Cards** show:
+  - make, model and year;
+  - the last 6 characters of the VIN;
+  - the location;
+  - days against the limit ("8 / 14 d").
+
+  A stuck card gets a Raspberry outline and Raspberry days.
+- **Shipment groups:** in the Shipping lanes, cars that belong to an open shipment are grouped under a header showing the shipment reference and car count. The header has a Cerulean "Mark in transit" / "Mark arrived" button that moves the whole group. Cards in a group say "Moves with its shipment" in place of move buttons.
+- **Moves:**
+  - Each free card has a Sea Green "{next stage}" button and a muted "Back to {previous stage}" link, so a move takes one click.
+  - Cards can also be dragged, but only to the lane next to them.
+  - Dragging a card from the last lane onto the next phase's tab moves it into that phase.
+  - Dropping on Reserved, Sold or Delivered opens the matching form, and nothing moves until the form is saved.
+- **Next phase:** the last lane ends with a hint naming the next phase and how many cars it holds.
+- **Phones:** the phase tabs become a scrollable row, and the lanes stack into one column with a stage picker.
 
 ### Car detail
 
@@ -225,7 +251,7 @@ Every write that changes more than one row, such as a pipeline move, a sale or a
 
 ## 6. Design
 
-The design follows `docs/BRAND.md`.
+The design follows `docs/BRAND.md`, in the direction of Mockup B (see `docs/mockups/autoflow-final.png`). Dark mode was designed first, and light mode uses the same layout with the light tokens.
 
 ### Type
 
@@ -303,7 +329,7 @@ The stack and commands are as described in `docs/TECH_STACK.md`. The libraries c
   - Alembic
   - uvicorn, bound to `127.0.0.1`
   - Python `Decimal` for all money math
-- **Data location:** `data/accountable.db` and `data/uploads/`. Tests use a temporary data folder.
+- **Data location:** `data/autoflow.db` and `data/uploads/`. Tests use a temporary data folder.
 - **Seed:** about 30 cars spread across every stage, with backdated stage events so that some are stuck. It also creates the costs in all three currencies, 8 suppliers, 15 customers, 12 leads, 3 shipments (one in each shipment stage), 6 sold or delivered cars and 1 cancelled reservation.
 
 ---
