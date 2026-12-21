@@ -21,7 +21,7 @@ def seeded(tmp_path):
     d = tmp_path / "seeded"
     run_seed(d, now=NOW)
     app = create_app(data_dir=d, clock=lambda: NOW, seed_if_new=False)
-    with TestClient(app) as c:
+    with TestClient(app, base_url="http://127.0.0.1:8000") as c:
         yield d, app, c
 
 
@@ -113,7 +113,7 @@ def test_remove_sample_data_keeps_real_rows(seeded):
     car = client.post("/api/cars", json={"make": "Audi", "model": "A6", "year": 2020, "supplier_id": sup["id"],
                                          "vin": "WAUZZZ4G1LN000001",
                                          "purchase_cost": {"cents": 3000000, "currency": "EUR"}}).json()
-    # A real customer with a real lead on a sample car: the lead stays, without the car.
+    # A real customer with a real lead on a sample car: that is real work, so the car is kept as a real car.
     cust = client.post("/api/customers", json={"name": "Real Customer"}).json()
     sample_car = client.get("/api/cars", params={"q": "Golf"}).json()["items"][0]
     lead = client.post("/api/leads", json={"customer_id": cust["id"], "car_id": sample_car["id"]}).json()
@@ -124,11 +124,19 @@ def test_remove_sample_data_keeps_real_rows(seeded):
     e = app.state.engine
     for t in db.DATA_TABLES:
         assert count(e, t, t.c.is_sample.is_(True)) == 0, t.name
-    assert count(e, db.cars) == 1
+    assert count(e, db.cars) == 2
     assert client.get(f"/api/cars/{car['id']}").json()["landed_cost"]["cents"] == 3000000
-    assert count(e, db.costs) == 1 and count(e, db.stage_events) == 1
-    assert client.get(f"/api/leads/{lead['id']}").json()["car"] is None
-    assert count(e, db.customers) == 1 and count(e, db.suppliers) == 1
+    assert count(e, db.costs, db.costs.c.car_id == car["id"]) == 1
+    assert count(e, db.stage_events, db.stage_events.c.car_id == car["id"]) == 1
+    kept = client.get(f"/api/cars/{sample_car['id']}").json()
+    assert kept["is_sample"] is False and kept["landed_cost"] == sample_car["landed_cost"]  # its history came with it
+    assert client.get(f"/api/leads/{lead['id']}").json()["car"]["id"] == sample_car["id"]
+    # The real customer, plus the buyers on the kept car's own sales, which came with it.
+    buyers = {x["customer"]["id"] for x in client.get(f"/api/cars/{sample_car['id']}/sales").json() if x["customer"]}
+    assert count(e, db.leads) == 1 and count(e, db.customers) == len({cust["id"]} | buyers)
+    # The real supplier, and the kept car's supplier, which is real data now.
+    assert {s["name"] for s in client.get("/api/suppliers").json()["items"]} >= {"Real Supplier"}
+    assert count(e, db.suppliers) == len({sup["id"], kept["supplier_id"]})
 
 
 def test_backup_writes_a_zip(seeded, tmp_path):

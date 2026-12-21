@@ -65,13 +65,40 @@ def update_settings(conn: Connection, data: dict) -> dict:
     return get_settings(conn)
 
 
-def remove_sample_data(conn: Connection) -> dict:
-    """Delete rows flagged as sample. Records that belong to a sample car go with it.
+# Records a person adds to a sample car. Moving a sample car around the board is trying the app out,
+# so stage events don't count, but adding a cost, a document, a sale or a lead, or putting it in a shipment, is real work.
+REAL_WORK_TABLES = ("costs", "documents", "sales", "leads", "shipment_cars")
 
+
+def _adopt_worked_on_cars(conn: Connection, sample_car_ids: list[int]) -> list[int]:
+    """Turn sample cars that hold real records into real cars, with their whole history. Returns their ids."""
+    if not sample_car_ids:
+        return []
+    kept: set[int] = set()
+    for name in REAL_WORK_TABLES:
+        t = db.metadata.tables[name]
+        kept |= {r[0] for r in conn.execute(
+            select(t.c.car_id).where(t.c.car_id.in_(sample_car_ids), t.c.is_sample.is_(False)).distinct()
+        )}
+    if kept:
+        ids = sorted(kept)
+        for t in (db.stage_events, db.costs, db.documents, db.shipment_cars, db.sales):
+            conn.execute(t.update().where(t.c.car_id.in_(ids)).values(is_sample=False))
+        conn.execute(db.cars.update().where(db.cars.c.id.in_(ids)).values(is_sample=False))
+    return sorted(kept)
+
+
+def remove_sample_data(conn: Connection) -> dict:
+    """Delete rows flagged as sample, and the records that belong to a sample car.
+
+    A sample car with real work on it (a cost, a document, a sale or a lead, or a place in a shipment) is kept
+    as a real car, with its history.
     Sample suppliers, customers or shipments that real records still use are kept.
-    Returns the uploaded file names that should be removed from disk.
+    Returns the uploaded file names that should be removed from disk once the change is saved.
     """
     sample_car_ids = [r[0] for r in conn.execute(select(db.cars.c.id).where(db.cars.c.is_sample.is_(True)))]
+    kept_cars = _adopt_worked_on_cars(conn, sample_car_ids)
+    sample_car_ids = [i for i in sample_car_ids if i not in kept_cars]
     stored = [
         (r.car_id, r.stored_name)
         for r in conn.execute(
@@ -107,4 +134,8 @@ def remove_sample_data(conn: Connection) -> dict:
     removed["suppliers"] = conn.execute(
         db.suppliers.delete().where(db.suppliers.c.is_sample.is_(True), db.suppliers.c.id.not_in(used_suppliers))
     ).rowcount
+    # What is left was kept on purpose: real records use it. From now on it is real data.
+    for t in db.DATA_TABLES:
+        conn.execute(t.update().where(t.c.is_sample.is_(True)).values(is_sample=False))
+    removed["cars_kept"] = len(kept_cars)
     return {"removed": removed, "files": stored}

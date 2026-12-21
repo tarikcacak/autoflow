@@ -1,6 +1,7 @@
 """Document and photo uploads, stored under data/uploads/{car_id}/ with random names."""
 
 import secrets
+from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
 
@@ -50,7 +51,7 @@ def list_documents(conn: Connection, car_id: int) -> list[dict]:
 
 
 def save_upload(conn: Connection, uploads: Path, car_id: int, filename: str, content_type: str, content: bytes,
-                now: datetime) -> dict:
+                now: datetime, on_rollback: list[Callable[[], None]] | None = None) -> dict:
     get_row(conn, db.cars, car_id, "Car")
     content_type = (content_type or "").split(";")[0].strip().lower()
     if content_type not in ALLOWED:
@@ -62,7 +63,11 @@ def save_upload(conn: Connection, uploads: Path, car_id: int, filename: str, con
     folder = uploads / str(car_id)
     folder.mkdir(parents=True, exist_ok=True)
     stored = secrets.token_hex(16) + ALLOWED[content_type]
-    (folder / stored).write_bytes(content)
+    target = folder / stored
+    target.write_bytes(content)
+    if on_rollback is not None:
+        # If the row is never saved, don't leave the file behind.
+        on_rollback.append(lambda: target.unlink(missing_ok=True))
     kind = "photo" if content_type.startswith("image/") else "document"
     name = Path(filename or "file").name[:300] or "file"
     doc_id = conn.execute(
@@ -79,10 +84,11 @@ def file_path(conn: Connection, uploads: Path, doc_id: int) -> tuple[Path, dict]
     return uploads / str(d["car_id"]) / d["stored_name"], d
 
 
-def delete_document(conn: Connection, uploads: Path, doc_id: int) -> None:
+def delete_document(conn: Connection, uploads: Path, doc_id: int, after_commit: list[Callable[[], None]]) -> None:
+    """Delete the row now and the file once the deletion is saved, so a failed request loses nothing."""
     path, _ = file_path(conn, uploads, doc_id)
     conn.execute(db.documents.delete().where(db.documents.c.id == doc_id))
-    path.unlink(missing_ok=True)
+    after_commit.append(lambda: path.unlink(missing_ok=True))
 
 
 def remove_files(uploads: Path, files: list[tuple[int, str]]) -> None:

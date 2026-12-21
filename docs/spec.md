@@ -15,10 +15,14 @@ These need a decision or at least an acknowledgement before or during the build.
    - `npm run seed` refuses to run if the database holds any record that is not sample data, unless it is given `--force`.
    - `npm run seed -- --empty` creates a clean database for real use.
    - Sample rows carry an `is_sample` flag, and a Settings action, "Remove sample data", deletes them.
+   - Real work done on a sample car is never deleted. A sample car that someone added a cost, a document, a sale or a lead to, or put in a shipment, is kept as a real car with its whole history. Sample suppliers, customers and shipments that real records still use are kept too. Whatever is kept stops being sample data, so Settings stops offering the removal.
+   - Uploaded files are deleted only after the database change is saved.
 3. **No sign-in, but real company data.** With no accounts, anyone who can reach the server can read and change everything.
    **Default:** the backend listens on `127.0.0.1` only. Opening it to the office network is a deliberate config change, documented together with this risk. Sign-in comes with Supabase.
+   - Binding to `127.0.0.1` doesn't stop the browser, since any website open in it can send requests to the app. So the app answers only requests addressed to `127.0.0.1`, `localhost` or `::1` (`400` otherwise), which blocks DNS rebinding. It accepts a change only from a page on one of those hosts (`403` otherwise).
+   - Opening the app to the office network also means adding the machine's address with `AUTOFLOW_ALLOWED_HOSTS`.
 4. **Backups.** The SQLite file and the uploaded files are the only copy of the company's data, and a failed disk loses everything.
-   **Default:** everything lives in one `data/` folder (gitignored) that holds the database and the uploads. `npm run backup` copies it into a timestamped zip. Settings shows when the last backup was made. Automatic off-site backup is not part of the MVP.
+   **Default:** everything lives in one `data/` folder (gitignored) that holds the database and the uploads. `npm run backup` copies it into a timestamped zip. Settings shows when the last backup was made, and only a completed backup is recorded. If the zip is complete but its time can't be saved, the command says so. Automatic off-site backup is not part of the MVP.
 5. **Schema changes after go-live.** Once real data exists, a schema change can't mean "drop and reseed".
    **Default:** use Alembic migrations from day one. They work with SQLAlchemy Core, and the TECH_STACK's "no raw SQL" rule still holds.
 6. **Net-of-VAT profit needs an accountant's sign-off.** Used cars in Bosnia and the EU are often sold under a margin scheme, where VAT is charged on the margin and not on the sale price. The model below records a sale's VAT as its own amount, so either scheme can be entered by hand, but the app does not calculate VAT.
@@ -240,7 +244,7 @@ The title is a greeting ("Good morning") with the date and the number of cars in
 - A note explaining the fixed BAM rate.
 - The last USD rate (read only).
 - Backup status with instructions.
-- Remove sample data, which needs a confirmation.
+- Remove sample data, which needs a confirmation and says which sample cars are kept (see concern 2).
 
 ### Forms
 

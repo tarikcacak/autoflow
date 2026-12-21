@@ -116,6 +116,21 @@ def deliver(conn: Connection, car_id: int, data: dict, now: datetime) -> dict:
     return get_car(conn, car_id, now)
 
 
+def _check_sale(s: dict) -> None:
+    """The rules an edited sale must still meet, the same ones reserving, selling and delivering check."""
+    errors: dict[str, str] = {}
+    price, vat = s.get("sale_price_cents"), s.get("sale_vat_cents")
+    if price is not None and vat is not None and vat >= price:
+        errors["sale_vat_cents"] = "The VAT must be less than the sale price."
+    reserved, sold, delivered = s.get("reserved_on"), s.get("sold_on"), s.get("delivered_on")
+    if reserved and sold and sold < reserved:
+        errors["sold_on"] = "The sale date can't be before the reservation date."
+    if sold and delivered and delivered < sold:
+        errors["delivered_on"] = "The delivery date can't be before the sale date."
+    if errors:
+        raise Invalid("Check the highlighted fields.", errors)
+
+
 def update_sale(conn: Connection, sale_id: int, data: dict, now: datetime) -> dict:
     sale = get_row(conn, db.sales, sale_id, "Sale")
     values: dict = {}
@@ -141,6 +156,7 @@ def update_sale(conn: Connection, sale_id: int, data: dict, now: datetime) -> di
             values["sold_on"] = _need_date(data["sold_on"], "sold_on", "sale date")
     if "delivered_on" in data and sale["delivered_on"] is not None:
         values["delivered_on"] = _need_date(data["delivered_on"], "delivered_on", "delivery date")
+    _check_sale(sale | values)
     if values:
         conn.execute(db.sales.update().where(db.sales.c.id == sale_id).values(**values, updated_at=now))
     return sale_out(conn, get_row(conn, db.sales, sale_id, "Sale"))

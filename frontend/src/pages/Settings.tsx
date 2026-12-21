@@ -121,13 +121,13 @@ function SampleData({ settings }: { settings: Settings }) {
       <h2 className="panel-title">Sample data</h2>
       {settings.has_sample_data ? (
         <>
-          <p className="text-muted text-[13px] mb-4">The app started with sample cars, customers and suppliers so you can try it out. Remove them before you start using it for real. Records you added yourself are kept.</p>
+          <p className="text-muted text-[13px] mb-4">The app started with sample cars, customers and suppliers so you can try it out. Remove them before you start using it for real. Records you added yourself are kept, and so is any sample car you worked on: one you added a cost, a document, a sale or a lead to, or put in a shipment yourself.</p>
           <button className="btn danger" onClick={() => setConfirm(true)}>Remove sample data</button>
         </>
       ) : (
         <p className="text-muted text-[13px]">There is no sample data left. Everything here is real.</p>
       )}
-      <Dialog open={confirm} onOpenChange={setConfirm} title="Remove all sample data?" description="Every sample car, cost, sale, shipment, lead, customer and supplier is deleted. Your own records stay. This can't be undone.">
+      <Dialog open={confirm} onOpenChange={setConfirm} title="Remove all sample data?" description="Every sample car, cost, sale, shipment, lead, customer and supplier is deleted. Your own records stay, and a sample car you worked on (you added a cost, a document, a sale or a lead, or put it in a shipment) becomes a real car. This can't be undone.">
         <div className="flex justify-end gap-2">
           <button className="btn ghost" onClick={() => setConfirm(false)}>Keep it</button>
           <button className="btn danger" onClick={() => { setConfirm(false); remove.mutate(undefined); }}>Remove sample data</button>

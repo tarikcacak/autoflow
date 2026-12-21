@@ -42,7 +42,8 @@ def test_profit_this_month_uses_sold_on(api, client):
     dash = api.ok(client.get("/api/dashboard"))
     assert dash["sold_this_month"] == 1 and dash["profit_this_month"]["cents"] == 0
     # Moving sold_on into November takes it out of this month and into last month's bar.
-    api.ok(client.patch(f"/api/sales/{sale['id']}", json={"sold_on": "2026-11-30"}))
+    # The reservation moves back too, since a sale can't come before its reservation.
+    api.ok(client.patch(f"/api/sales/{sale['id']}", json={"reserved_on": "2026-11-28", "sold_on": "2026-11-30"}))
     dash = api.ok(client.get("/api/dashboard"))
     assert dash["sold_this_month"] == 0 and dash["profit_this_month"]["cents"] == 0
     assert dash["sold_per_month"][-2] == {"month": "2026-11", "count": 1}

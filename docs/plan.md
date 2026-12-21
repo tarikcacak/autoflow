@@ -80,7 +80,8 @@ Based on `docs/intent.md` and `docs/spec.md`, with mockup B (`docs/mockups/autof
 
 - **Money rounding drift.** Convert each line with `Decimal`, then sum. Test against totals worked out by hand. Floats are never used for money.
 - **The shipment lock and pipeline moves are easy to get wrong.** The rules live only in `stages.py` and the services, the frontend asks the API which moves are allowed, and there are tests for every transition.
-- **Losing real data.** Reseeding must be forced on purpose, `data/` is never touched by tests, and Alembic is used from the first migration.
+- **Losing real data.** Reseeding must be forced on purpose, `data/` is never touched by tests, and Alembic is used from the first migration. Removing sample data never deletes real work done on a sample car.
+- **Other websites reaching the app.** Binding to `127.0.0.1` doesn't stop the browser. Check the `Host` and `Origin` of every request.
 - **Drag and drop flaking in end-to-end tests.** Every move also has a button. The end-to-end tests mostly use the buttons and keep one test for dragging.
 - **The stuck calculation depends on the clock.** Inject "now" into the services so tests can freeze time.
 - **Offline fonts and the CDN.** Fonts come from `@fontsource` and there are no CDN links. One check confirms the built app makes no outside requests.
@@ -102,7 +103,11 @@ Based on `docs/intent.md` and `docs/spec.md`, with mockup B (`docs/mockups/autof
 - Stuck: per-stage limits, an empty limit means never stuck, and the clock is frozen in tests.
 - Dashboard: counts, money tied up, profit this month by `sold_on`, and sold per month.
 - VIN must be 17 characters without I, O or Q, and must be unique among cars that haven't been dropped.
-- Seed guard: it refuses when real data exists, and `--force` and `--empty` work. Remove sample data removes only flagged rows. Backup writes a zip.
+- Seed guard: it refuses when real data exists, and `--force` and `--empty` work.
+- Remove sample data removes flagged rows, but keeps a sample car with real work on it (a cost, a document, a sale, a lead or a shipment) as a real car, with its history. Files are deleted only after the database change is saved.
+- Backup writes a zip and records its time only once the zip is complete. A failure is reported plainly.
+- The API answers only requests addressed to this machine, and accepts changes only from AutoFlow's own pages.
+- Editing a sale keeps the selling rules: VAT below the price, and dates in order.
 
 **Frontend unit tests (Vitest)**
 - Money formatting (€, KM, $).

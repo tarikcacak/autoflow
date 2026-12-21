@@ -2,6 +2,7 @@
 
 import sys
 from collections.abc import Callable
+from urllib.parse import urlsplit
 from datetime import datetime
 from pathlib import Path
 
@@ -36,6 +37,16 @@ def _error(status: int, code: str, message: str, fields: dict | None = None) -> 
     return JSONResponse({"error": body}, status_code=status)
 
 
+def _hostname(value: str) -> str | None:
+    """The host name in a Host header ("127.0.0.1:8000") or an Origin ("http://localhost:5173")."""
+    if not value or value == "null":
+        return None
+    try:
+        return urlsplit(value if "//" in value else f"//{value}").hostname
+    except ValueError:
+        return None
+
+
 def _field_name(loc) -> str:
     parts = [str(p) for p in loc if p not in ("body", "query", "path")]
     return ".".join(parts) or "body"
@@ -59,6 +70,24 @@ def create_app(data_dir: Path | None = None, clock: Callable[[], datetime] | Non
     app.state.clock = clock or datetime.now
     app.state.uploads = config.uploads_dir(base)
     app.state.data_dir = base
+
+    allowed = config.allowed_hosts()
+
+    @app.middleware("http")
+    async def _same_machine_only(request: Request, call_next):
+        # Binding to 127.0.0.1 doesn't stop the browser: any website the user has open can send it requests.
+        # 1. Answer only requests addressed to an allowed host name. This stops DNS rebinding, where another
+        #    site's name is pointed at 127.0.0.1 so it can read the answers.
+        host = _hostname(request.headers.get("host", ""))
+        if host not in allowed:
+            return _error(400, "bad_host", "AutoFlow only answers requests addressed to this machine.")
+        # 2. A change must come from a page on an allowed host, not from a form or upload on another site.
+        if request.method not in ("GET", "HEAD", "OPTIONS"):
+            origin = request.headers.get("origin")
+            cross_site = request.headers.get("sec-fetch-site") == "cross-site"
+            if cross_site or (origin is not None and _hostname(origin) not in allowed):
+                return _error(403, "cross_site", "Changes can only be made from AutoFlow itself.")
+        return await call_next(request)
 
     @app.exception_handler(RuleError)
     async def _rule(_: Request, e: RuleError):

@@ -39,6 +39,8 @@ Open http://127.0.0.1:5173. On the first start the database is new, so it is fil
 
 The backend listens on `127.0.0.1` only, so only the machine it runs on can reach it. There is no sign-in yet: opening it to the office network (changing `HOST` in `backend/app/config.py` and Vite's `server.host`) lets anyone on that network read and change everything. Do that only on a trusted network, until sign-in arrives with Supabase.
 
+Binding to `127.0.0.1` doesn't stop the browser: any website open in it can send requests to the app. So the app also answers only requests addressed to `127.0.0.1`, `localhost` or `::1`, and accepts changes only from pages on those hosts. When opening it to the office network, also add the machine's address or name, for example `AUTOFLOW_ALLOWED_HOSTS=192.168.1.20`. Other software on the same machine can still reach the app.
+
 ## Done
 
 - 2026-12-20: Clarified `docs/intent.md` through an interview: real small company, runs locally/offline, English only, EUR reporting currency, profit net of VAT, per-stage stuck limits with a settings page, cancelled-deal and dropped-car rules, cars in a shipment move only with it, and expanded success criteria.
@@ -72,6 +74,29 @@ The backend listens on `127.0.0.1` only, so only the machine it runs on can reac
 - **Moving a reserved car back to Listed is a cancel**, so it asks whether the deposit was kept or refunded, as the spec says.
 - **A car past Purchased must keep a purchase cost.** Deleting its last one, or changing its category, is refused.
 - The sample dashboard's "Sold per month" chart is sparse, because the spec asks for 6 sold cars in the seed.
+
+## Review of `mvp` against `main` (2026-12-21, using `docs/REVIEW.md`)
+
+Each issue was confirmed by running it against a throwaway copy of the app.
+
+All five are fixed, with regression tests in `backend/tests/test_review_fixes.py`. One existing test (`test_profit_this_month_uses_sold_on`) moved a sale before its reservation date, which fix 3 now refuses, so it now moves the reservation date back too. Tests: 109 pytest, 80 Vitest, 16 Playwright.
+
+| # | Severity | Issue | Status |
+|---|----------|-------|--------|
+| 1 | Important | **Remove sample data deleted real work.** Costs, sales (with their deposits) and documents a user added to a sample car were deleted with the car, and the uploaded files were removed from disk. Settings promised "Records you added yourself are kept" (`services/settings.py`). | **Fixed.** A sample car someone added a cost, a document or a sale to is kept as a real car with its whole history. Anything kept because real records use it, such as a sample supplier, becomes real, so Settings no longer offers the removal forever. The Settings text says so. |
+| 2 | Important | **Other web pages in the same browser could use the API.** Requests without a JSON body (Remove sample data, Restore, adding a car to a shipment, file uploads) were accepted from any origin, and any `Host` header was answered, which allows DNS rebinding to read customer data (`main.py`). | **Fixed.** The app answers only requests addressed to `127.0.0.1`, `localhost` or `::1` (400 otherwise). A change must come from a page on one of those hosts (403 otherwise). Extra host names are allowed with `AUTOFLOW_ALLOWED_HOSTS`. |
+| 3 | Minor | **`PATCH /sales/{id}` skipped the sale checks.** It accepted VAT larger than the price and dates out of order, giving a negative net sale (`services/sales.py`). Not reachable from the screens. | **Fixed.** An edited sale is checked as a whole: VAT below the price, and reservation ≤ sale ≤ delivery dates. |
+| 4 | Minor | **The backup time was saved before the backup was written**, so a failed backup still showed as made in Settings (`backup.py`). | **Fixed.** The zip is written under a temporary name and renamed when complete. Only then is the time recorded. The copy inside the zip carries its own time. A failure prints a plain message and leaves no partial zip. |
+| 5 | Minor | **Files and database rows could get out of step on failure.** Deleting a document or removing sample data deleted files before the database change was saved, and a failed upload left its file behind (`files.py`, `routes/settings.py`). | **Fixed.** Each request's transaction carries file steps: deletions run only after the commit, and an upload's file is removed if the request rolls back (`routes/deps.py`). |
+
+### Second review (2026-12-21)
+
+No Important findings. The two non-blocking ones are fixed, with tests in `backend/tests/test_review_fixes.py`:
+
+- **Leads and shipments count as real work on a sample car.** Before, only costs, documents and sales did, so a real lead lost its car and a real shipment lost the car. Settings says so.
+- **A complete backup whose time can't be saved now says so.** The zip is kept, and the command reports that Settings still shows the previous backup. Before, this ended in a traceback. Database errors during the copy also get the plain "backup failed" message.
+- `docs/spec.md` (concerns 2, 3 and 4, and Settings) and `docs/plan.md` (Proof and Risks) now describe how Remove sample data, the same-machine checks, sale edits and backups behave.
+- `test_remove_sample_data_keeps_real_rows` expected a real lead to lose its sample car. It now expects the car to be kept as a real car, with the lead still pointing at it. Its other checks are unchanged.
 
 ## Still open
 
