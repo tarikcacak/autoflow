@@ -43,6 +43,10 @@ htmlcov/
 coverage.xml
 coverage/
 
+# AutoFlow data: the database, uploads and backups. Never commit company data.
+data/
+backups/
+
 # Local databases
 *.db
 *.sqlite

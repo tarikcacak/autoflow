@@ -1,0 +1,388 @@
+@import "tailwindcss";
+
+/* Dark mode is a class on <html>, set from the toggle or the system setting. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Brand tokens from docs/BRAND.md and docs/mockups/brand.css (Mockup B). */
+:root {
+  --sea-green: #06d6a0;
+  --marigold: #ffc145;
+  --coral: #f78c6b;
+  --cerulean: #118ab2;
+  --raspberry: #ef476f;
+  --midnight: #073b4c;
+  --sea-mist: #cdd8db;
+  /* Cerulean and Raspberry darkened slightly where they carry small white text, to reach WCAG AA (4.5:1).
+     The brand colours themselves are kept for outlines, dots and chart bars. */
+  --cerulean-fill: #0f7ea3;
+  --raspberry-fill: #cf3d60;
+
+  --bg: #f0f4f5;
+  --panel: #ffffff;
+  --ink: #073b4c;
+  --strong: #073b4c;
+  --muted: rgb(7 59 76 / 72%);
+  --faint: rgb(7 59 76 / 6%);
+  --lane: rgb(7 59 76 / 5%);
+  --shadow: 0 1px 2px rgb(7 59 76 / 6%), 0 4px 16px rgb(7 59 76 / 4%);
+  --side: #073b4c;
+  --over: #c42a50;
+  --stuck-bg: rgb(239 71 111 / 9%);
+  --green-text: #04805f;
+  --focus: #04805f;
+  --input: #ffffff;
+  --input-ring: rgb(7 59 76 / 22%);
+
+  --buying: #8aa3ab;
+  --buying-tint: rgb(7 59 76 / 10%);
+  --buying-text: #073b4c;
+  --shipping: #118ab2;
+  --shipping-tint: rgb(17 138 178 / 14%);
+  --shipping-text: #0b6e8f;
+  --clearing: #ffc145;
+  --clearing-tint: rgb(255 193 69 / 24%);
+  --clearing-text: #7a5400;
+  --preparing: #f78c6b;
+  --preparing-tint: rgb(247 140 107 / 20%);
+  --preparing-text: #a13c1d;
+  --selling: #06d6a0;
+  --selling-tint: rgb(6 214 160 / 18%);
+  --selling-text: #036b50;
+
+  --sans: "Instrument Sans", system-ui, sans-serif;
+  --serif: "Instrument Serif", Georgia, serif;
+  --mono: "JetBrains Mono", ui-monospace, monospace;
+  color-scheme: light;
+}
+
+.dark {
+  --bg: #04232e;
+  --panel: #000000;
+  --ink: #cdd8db;
+  --strong: #ffffff;
+  --muted: rgb(205 216 219 / 72%);
+  --faint: rgb(205 216 219 / 7%);
+  --lane: rgb(205 216 219 / 4%);
+  --shadow: none;
+  --side: #000000;
+  --over: #ff8fa9;
+  --stuck-bg: rgb(239 71 111 / 12%);
+  --green-text: #5cebc5;
+  --focus: #06d6a0;
+  --input: #04232e;
+  --input-ring: rgb(205 216 219 / 22%);
+  --buying: #6f8c95;
+  --buying-tint: rgb(205 216 219 / 12%);
+  --buying-text: #cdd8db;
+  --shipping-tint: rgb(17 138 178 / 24%);
+  --shipping-text: #6ccbea;
+  --clearing-tint: rgb(255 193 69 / 18%);
+  --clearing-text: #ffd47e;
+  --preparing-tint: rgb(247 140 107 / 20%);
+  --preparing-text: #ffb39b;
+  --selling-tint: rgb(6 214 160 / 16%);
+  --selling-text: #5cebc5;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --font-sans: var(--sans);
+  --font-serif: var(--serif);
+  --font-mono: var(--mono);
+  --color-bg: var(--bg);
+  --color-panel: var(--panel);
+  --color-ink: var(--ink);
+  --color-strong: var(--strong);
+  --color-muted: var(--muted);
+  --color-faint: var(--faint);
+  --color-over: var(--over);
+  --color-sea: var(--sea-green);
+  --color-midnight: var(--midnight);
+  --color-cerulean: var(--cerulean);
+  --color-raspberry: var(--raspberry);
+  --color-green-text: var(--green-text);
+}
+
+html,
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* The root keeps the browser's 16px so Tailwind's rem spacing comes out as written (gap-6 = 24px).
+   The 14px base text size and the font's normal line height match the mockup. */
+body {
+  font-size: 14px;
+  line-height: normal;
+}
+/* Running text that wraps over several lines gets more room than the single-line labels. */
+p { line-height: 1.45; }
+
+@layer components {
+.mono {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* Panels: rounded, no outline, soft shadow in light mode only. */
+.panel {
+  background: var(--panel);
+  border-radius: 14px;
+  padding: 24px;
+  box-shadow: var(--shadow);
+}
+.panel-title {
+  font-size: 16px;
+  font-weight: 600;
+  margin-bottom: 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  color: var(--strong);
+}
+.panel-title small {
+  font-size: 13px;
+  color: var(--muted);
+  font-weight: 500;
+}
+
+/* Stage badges: a tint of the phase color with darkened text. */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.badge.buying { background: var(--buying-tint); color: var(--buying-text); }
+.badge.shipping { background: var(--shipping-tint); color: var(--shipping-text); }
+.badge.clearing { background: var(--clearing-tint); color: var(--clearing-text); }
+.badge.preparing { background: var(--preparing-tint); color: var(--preparing-text); }
+.badge.selling { background: var(--selling-tint); color: var(--selling-text); }
+.badge.stuck { background: var(--raspberry-fill); color: #fff; }
+.badge.neutral { background: var(--faint); color: var(--ink); }
+.badge.info { background: var(--cerulean-fill); color: #fff; }
+
+.dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: none; }
+.dot.buying { background: var(--buying); }
+.dot.shipping { background: var(--shipping); }
+.dot.clearing { background: var(--clearing); }
+.dot.preparing { background: var(--preparing); }
+.dot.selling { background: var(--selling); }
+
+.tint-buying { background: var(--buying-tint); }
+.tint-shipping { background: var(--shipping-tint); }
+.tint-clearing { background: var(--clearing-tint); }
+.tint-preparing { background: var(--preparing-tint); }
+.tint-selling { background: var(--selling-tint); }
+.text-buying { color: var(--buying-text); }
+.text-shipping { color: var(--shipping-text); }
+.text-clearing { color: var(--clearing-text); }
+.text-preparing { color: var(--preparing-text); }
+.text-selling { color: var(--selling-text); }
+
+/* Buttons */
+.btn {
+  font: inherit;
+  font-weight: 600;
+  border: 0;
+  border-radius: 10px;
+  padding: 9px 16px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  white-space: nowrap;
+  text-decoration: none;
+}
+.btn:disabled { opacity: 0.55; cursor: not-allowed; }
+.btn.primary { background: var(--sea-green); color: var(--midnight); }
+.btn.ghost { background: var(--faint); color: var(--ink); }
+.btn.info { background: var(--cerulean-fill); color: #fff; }
+.btn.danger { background: var(--raspberry-fill); color: #fff; }
+.btn.small { font-size: 12px; padding: 5px 10px; border-radius: 8px; gap: 6px; }
+.btn.small svg { width: 14px; height: 14px; }
+.link { font: inherit; color: var(--muted); font-size: 12px; background: none; border: 0; padding: 0; cursor: pointer; }
+.link:hover { color: var(--ink); text-decoration: underline; }
+a.plain { color: inherit; text-decoration: none; }
+a.ink-link { color: var(--strong); font-weight: 600; text-decoration: none; }
+a.ink-link:hover { text-decoration: underline; }
+
+svg.i {
+  width: 18px;
+  height: 18px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: none;
+}
+
+/* Form fields */
+.field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.field > label, .field-label { font-size: 13px; font-weight: 600; color: var(--strong); }
+.field .hint { font-size: 12px; color: var(--muted); }
+.field .err { font-size: 12px; color: var(--over); font-weight: 500; }
+.input {
+  font: inherit;
+  color: var(--ink);
+  background: var(--input);
+  border: 0;
+  box-shadow: inset 0 0 0 1px var(--input-ring);
+  border-radius: 10px;
+  padding: 0 12px;
+  height: 38px; /* the same for text inputs, selects and date fields */
+  width: 100%;
+  min-width: 0;
+}
+textarea.input { height: auto; padding: 9px 12px; }
+.input::placeholder { color: var(--muted); }
+.input:focus { outline: none; box-shadow: inset 0 0 0 2px var(--focus); }
+.input[aria-invalid="true"] { box-shadow: inset 0 0 0 2px var(--raspberry); }
+select.input { appearance: auto; }
+
+/* Tables: rows separated by alternating tints, no lines. */
+.table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px; }
+.table th {
+  text-align: left;
+  font-weight: 600;
+  color: var(--muted);
+  padding: 8px 12px;
+  white-space: nowrap;
+  font-size: 12px;
+}
+.table th button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; padding: 0; display: inline-flex; gap: 4px; align-items: center; }
+.table td { padding: 10px 12px; vertical-align: middle; }
+.table tbody tr:nth-child(odd) td { background: var(--faint); }
+.table tbody tr td:first-child { border-radius: 10px 0 0 10px; }
+.table tbody tr td:last-child { border-radius: 0 10px 10px 0; }
+.table tbody tr.clickable { cursor: pointer; }
+.table tbody tr.clickable:hover td { background: var(--lane); }
+.table .num { text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; }
+
+/* Sidebar */
+.side-nav {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  color: rgb(205 216 219 / 80%);
+  font-weight: 500;
+  text-decoration: none;
+}
+.side-nav:hover { color: #fff; background: rgb(205 216 219 / 6%); }
+.side-nav.active { color: #fff; background: rgb(205 216 219 / 10%); }
+.side-nav.active svg { color: var(--sea-green); }
+.side-nav .cnt { margin-left: auto; font-family: var(--mono); font-size: 12px; background: var(--raspberry-fill); color: #fff; border-radius: 999px; padding: 1px 7px; }
+
+/* Board */
+.lane { background: var(--lane); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.lane.drop-ok { box-shadow: inset 0 0 0 2px var(--sea-green); }
+.card {
+  background: var(--panel);
+  border-radius: 10px;
+  padding: 12px 14px;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px 10px;
+  box-shadow: var(--shadow);
+}
+.card.stuck { box-shadow: inset 0 0 0 1.5px var(--raspberry); }
+.card.dragging { opacity: 0.4; }
+.group { border-radius: 12px; background: rgb(17 138 178 / 10%); padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+
+/* Dialogs */
+.overlay { position: fixed; inset: 0; background: rgb(4 35 46 / 55%); z-index: 50; }
+.dialog {
+  position: fixed;
+  z-index: 51;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(560px, calc(100vw - 24px));
+  max-height: calc(100vh - 32px);
+  overflow: auto;
+  background: var(--panel);
+  color: var(--ink);
+  border-radius: 14px;
+  padding: 24px;
+  box-shadow: 0 10px 40px rgb(7 59 76 / 25%);
+}
+.dark .dialog { box-shadow: 0 0 0 1px rgb(205 216 219 / 12%); }
+
+.menu {
+  background: var(--panel);
+  border-radius: 12px;
+  padding: 6px;
+  min-width: 200px;
+  box-shadow: 0 8px 30px rgb(7 59 76 / 18%);
+  z-index: 40;
+}
+.dark .menu { box-shadow: 0 0 0 1px rgb(205 216 219 / 14%); }
+.menu-item { display: flex; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 8px; cursor: pointer; outline: none; font-size: 13px; }
+.menu-item[data-highlighted] { background: var(--faint); }
+.menu-item[data-disabled] { opacity: 0.45; cursor: default; }
+
+.toast {
+  background: var(--midnight);
+  color: #fff;
+  border-radius: 12px;
+  padding: 12px 16px;
+  box-shadow: 0 8px 30px rgb(7 59 76 / 25%);
+  max-width: 420px;
+  font-size: 13px;
+}
+.toast.error { background: var(--raspberry-fill); }
+.dark .toast { background: #0d3a49; }
+.dark .toast.error { background: #b3203f; }
+
+.empty { font-family: var(--serif); font-size: 20px; color: var(--muted); padding: 24px 0; text-align: center; }
+
+.tabs-row { display: flex; gap: 8px; background: var(--panel); padding: 6px; border-radius: 14px; box-shadow: var(--shadow); overflow-x: auto; }
+.tab-btn {
+  font: inherit;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-weight: 600;
+  padding: 12px 16px;
+  border-radius: 10px;
+  cursor: pointer;
+  display: inline-flex;
+  gap: 10px;
+  align-items: center;
+  white-space: nowrap;
+  text-decoration: none;
+}
+.tab-btn[aria-selected="true"], .tab-btn.on { background: var(--faint); color: var(--strong); }
+
+.chip {
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  border: 0;
+  border-radius: 999px;
+  padding: 6px 12px;
+  background: var(--faint);
+  color: var(--ink);
+  cursor: pointer;
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+.chip.on { background: var(--sea-green); color: var(--midnight); }
+}

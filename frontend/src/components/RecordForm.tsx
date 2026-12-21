@@ -1,0 +1,85 @@
+import { useState } from "react";
+import { ApiError } from "../lib/api";
+import { Dialog } from "./Dialog";
+import { Field, FormError } from "./Field";
+
+export type FieldDef = {
+  name: string;
+  label: string;
+  type?: "text" | "email" | "tel" | "date" | "textarea" | "select";
+  options?: { value: string; label: string }[];
+  required?: boolean;
+  placeholder?: string;
+  wide?: boolean;
+};
+
+/** A plain create/edit dialog for simple records (suppliers, customers, shipments). */
+export function RecordForm({
+  title, fields, initial, submitLabel, onSubmit, onClose,
+}: {
+  title: string;
+  fields: FieldDef[];
+  initial: Record<string, string>;
+  submitLabel: string;
+  onSubmit: (values: Record<string, string | null>) => Promise<unknown>;
+  onClose: () => void;
+}) {
+  const [values, setValues] = useState(initial);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [formError, setFormError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const missing: Record<string, string> = {};
+    for (const f of fields) if (f.required && !values[f.name]?.trim()) missing[f.name] = `Enter the ${f.label.toLowerCase()}.`;
+    setErrors(missing);
+    if (Object.keys(missing).length) return;
+    setBusy(true);
+    setFormError(null);
+    try {
+      const out: Record<string, string | null> = {};
+      for (const f of fields) out[f.name] = values[f.name]?.trim() ? values[f.name].trim() : null;
+      await onSubmit(out);
+      onClose();
+    } catch (er) {
+      if (er instanceof ApiError && Object.keys(er.fields).length) setErrors(er.fields);
+      else setFormError(er instanceof Error ? er.message : "Something went wrong.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()} title={title}>
+      <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
+        <div className="grid gap-3 grid-cols-1 sm:grid-cols-2">
+          {fields.map((f, i) => (
+            <Field key={f.name} label={f.label} error={errors[f.name]} className={f.wide || f.type === "textarea" ? "sm:col-span-2" : ""}>
+              {(id, inv) => {
+                const common = {
+                  id, "aria-invalid": inv, className: "input", value: values[f.name] ?? "", autoFocus: i === 0,
+                  onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => setValues({ ...values, [f.name]: e.target.value }),
+                };
+                if (f.type === "textarea") return <textarea rows={3} {...common} />;
+                if (f.type === "select") return (
+                  <select {...common}>
+                    {!f.required && <option value="">Not set</option>}
+                    {f.options!.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                  </select>
+                );
+                return <input type={f.type ?? "text"} placeholder={f.placeholder} {...common} />;
+              }}
+            </Field>
+          ))}
+        </div>
+        <FormError message={formError} />
+        <div className="flex justify-end gap-2">
+          <button type="button" className="btn ghost" onClick={onClose}>Cancel</button>
+          <button type="submit" className="btn primary" disabled={busy}>{submitLabel}</button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
+export const blankFrom = (fields: FieldDef[], rec?: Record<string, unknown> | null, defaults: Record<string, string> = {}) =>
+  Object.fromEntries(fields.map((f) => [f.name, rec?.[f.name] != null ? String(rec[f.name]) : defaults[f.name] ?? ""]));

@@ -1,4 +1,4 @@
-# Intent: Car Import/Export CRM
+# Intent: AutoFlow, a car import/export CRM
 
 ## Why this exists
 

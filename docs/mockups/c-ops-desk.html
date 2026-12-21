@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mockup C · Ops desk · AutoFlow</title>
+<link rel="stylesheet" href="brand.css">
+<style>
+  .rail { width: 76px; background: var(--midnight); display: flex; flex-direction: column; align-items: center; padding: 20px 0; gap: 6px; flex: none; }
+  .rail .mark { width: 40px; height: 40px; border-radius: 12px; background: var(--sea-green); color: var(--midnight); display: grid; place-items: center; margin-bottom: 18px; }
+  .rail .mark svg { width: 24px; height: 24px; stroke-width: 2; }
+  .rail .it { width: 56px; padding: 8px 0; border-radius: 10px; display: flex; flex-direction: column; align-items: center; gap: 4px; color: rgb(205 216 219 / 70%); font-size: 10px; font-weight: 500; }
+  .rail .it.on { background: rgb(6 214 160 / 16%); color: #fff; }
+  .rail .it.on svg { color: var(--sea-green); }
+  .rail .grow { flex: 1; }
+
+  .main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  .bar { display: flex; align-items: center; gap: 14px; padding: 20px 28px 0; }
+  .bar h2 { font-size: 22px; font-weight: 600; }
+  .bar .crumb { color: var(--muted); font-size: 13px; }
+  .bar .sp { flex: 1; }
+  .search { width: 380px; display: flex; align-items: center; gap: 10px; background: var(--panel); border-radius: 10px; padding: 9px 14px; color: var(--muted); box-shadow: var(--shadow); }
+  .search kbd { margin-left: auto; font-family: var(--mono); font-size: 11px; background: var(--faint); border-radius: 6px; padding: 2px 6px; }
+  .icon-btn { width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center; background: var(--panel); box-shadow: var(--shadow); }
+  .body { padding: 20px 28px 28px; display: flex; flex-direction: column; gap: 20px; flex: 1; min-height: 0; }
+  .panel { background: var(--panel); border-radius: 12px; box-shadow: var(--shadow); padding: 20px; }
+  .panel h3 { font-size: 15px; font-weight: 600; margin-bottom: 14px; display: flex; align-items: center; gap: 10px; }
+  .panel h3 .r { margin-left: auto; font-size: 12px; color: var(--muted); font-weight: 500; }
+
+  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; }
+  .kpi { display: flex; align-items: center; gap: 16px; }
+  .kpi .ic { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; }
+  .kpi .k { font-size: 13px; color: var(--muted); }
+  .kpi .v { font-size: 24px; font-weight: 600; margin-top: 2px; }
+  .kpi .v.mono { font-weight: 500; font-size: 22px; }
+
+  /* stage flow rail */
+  .rail-flow { display: grid; grid-template-columns: repeat(13, 1fr); position: relative; padding-top: 6px; }
+  .rail-flow::before { content: ''; position: absolute; left: 3.8%; right: 3.8%; top: 30px; height: 4px; border-radius: 2px; background: var(--faint); }
+  .node { display: flex; flex-direction: column; align-items: center; gap: 8px; position: relative; text-align: center; }
+  .node .c { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; font-family: var(--mono); font-size: 17px; font-weight: 500; position: relative; color: var(--midnight); }
+  .node .c.buying { background: #D5E0E3; } .node .c.shipping { background: var(--cerulean); color: #fff; }
+  .node .c.clearing { background: var(--marigold); } .node .c.preparing { background: var(--coral); }
+  .node .c.selling { background: var(--sea-green); }
+  .node .c .s { position: absolute; top: -4px; right: -6px; min-width: 20px; height: 20px; border-radius: 10px; background: var(--raspberry); color: #fff; font-size: 11px; display: grid; place-items: center; box-shadow: 0 0 0 3px var(--panel); padding: 0 5px; }
+  .node .l { font-size: 12px; color: var(--muted); line-height: 1.3; max-width: 92px; }
+  .phase-row { display: grid; grid-template-columns: 3fr 3fr 2fr 1fr 4fr; gap: 8px; margin-top: 14px; }
+  .phase-row span { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; text-align: center; padding: 5px; border-radius: 6px; }
+
+  .two { display: grid; grid-template-columns: 1.5fr 1fr; gap: 20px; flex: 1; min-height: 0; }
+  .att { display: flex; flex-direction: column; gap: 4px; }
+  .att-i { display: grid; grid-template-columns: 30px 1fr auto auto; gap: 12px; align-items: center; padding: 9px 10px; border-radius: 10px; font-size: 13px; }
+  .att-i:nth-child(odd) { background: var(--faint); }
+  .att-i .ico { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; }
+  .att-i .ico svg { width: 16px; height: 16px; }
+  .att-i .ico.stuck { background: rgb(239 71 111 / 12%); color: #C42A50; }
+  .att-i .ico.lead { background: var(--shipping-tint); color: var(--shipping-text); }
+  .att-i b { font-weight: 600; } .att-i .sub { color: var(--muted); font-size: 12px; }
+  .att-i .what { font-size: 12px; color: var(--muted); text-align: right; }
+  .att-i .what .mono { color: #C42A50; font-weight: 500; }
+  .att-i .go { font-size: 12px; font-weight: 600; color: var(--midnight); background: var(--faint); padding: 5px 10px; border-radius: 8px; }
+
+  .stack { display: flex; height: 28px; border-radius: 8px; overflow: hidden; gap: 3px; margin: 6px 0 12px; }
+  .stack i { display: block; }
+  .stack-l { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; font-size: 13px; }
+  .stack-l span { display: flex; align-items: center; gap: 8px; color: var(--muted); }
+  .stack-l .mono { text-align: right; }
+  .sales { margin-top: 16px; display: flex; flex-direction: column; gap: 4px; }
+  .sale { display: grid; grid-template-columns: 1fr auto auto; gap: 14px; font-size: 13px; padding: 8px 10px; border-radius: 8px; align-items: center; }
+  .sale:nth-child(odd) { background: var(--faint); }
+  .sale .p { color: var(--selling-text); font-weight: 500; }
+  .sale .m { color: var(--muted); font-size: 12px; }
+
+  /* swimlane pipeline */
+  .tools { display: flex; gap: 8px; align-items: center; }
+  .seg { display: flex; background: var(--panel); border-radius: 10px; padding: 4px; box-shadow: var(--shadow); }
+  .seg span { padding: 6px 12px; border-radius: 7px; font-size: 13px; font-weight: 500; color: var(--muted); display: inline-flex; gap: 6px; align-items: center; }
+  .seg span.on { background: var(--midnight); color: #fff; }
+  .seg svg { width: 15px; height: 15px; }
+  .chip { background: var(--panel); border-radius: 999px; padding: 7px 12px; font-size: 13px; box-shadow: var(--shadow); display: inline-flex; gap: 6px; align-items: center; }
+  .chip.on { background: rgb(239 71 111 / 12%); color: #C42A50; font-weight: 600; box-shadow: none; }
+  .chip svg { width: 15px; height: 15px; }
+  .swim { background: var(--panel); border-radius: 12px; box-shadow: var(--shadow); padding: 8px; display: flex; flex-direction: column; flex: 1; min-height: 0; }
+  .lane { display: grid; grid-template-columns: 250px 1fr; align-items: center; min-height: 54px; border-radius: 9px; }
+  .lane:nth-child(even) { background: var(--faint); }
+  .lane .lh { display: flex; align-items: center; gap: 10px; padding: 0 12px; }
+  .lane .lh .bar-c { width: 4px; height: 28px; border-radius: 2px; }
+  .lane .lh b { font-weight: 600; font-size: 13px; }
+  .lane .lh .n { font-family: var(--mono); font-size: 12px; color: var(--muted); margin-left: auto; white-space: nowrap; }
+  .lane .cards { display: flex; gap: 8px; padding: 6px 8px; position: relative; }
+  .mini { background: var(--panel); border-radius: 9px; padding: 7px 10px; display: grid; grid-template-columns: auto auto; gap: 1px 14px; font-size: 12px; box-shadow: 0 1px 2px rgb(7 59 76 / 10%); min-width: 200px; position: relative; }
+  .mini b { font-weight: 600; font-size: 13px; }
+  .mini .d { font-family: var(--mono); text-align: right; color: var(--muted); }
+  .mini .d.bad { color: #C42A50; font-weight: 500; }
+  .mini .v { font-family: var(--mono); color: var(--muted); }
+  .mini .x { text-align: right; color: var(--muted); display: inline-flex; gap: 4px; align-items: center; justify-content: flex-end; }
+  .mini .x svg { width: 12px; height: 12px; }
+  .mini.stuck { box-shadow: inset 0 0 0 1.5px var(--raspberry); }
+  .mini.sel { box-shadow: 0 0 0 2px var(--sea-green), 0 6px 18px rgb(7 59 76 / 15%); }
+  .mini.ghost { background: transparent; box-shadow: none; color: var(--muted); display: flex; align-items: center; justify-content: center; min-width: 120px; font-size: 12px; }
+  .menu { position: absolute; top: 52px; left: 0; z-index: 5; width: 260px; background: var(--panel); border-radius: 12px; box-shadow: 0 12px 36px rgb(7 59 76 / 22%); padding: 8px; display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
+  .menu .mh { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); padding: 6px 10px; }
+  .menu .mi { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px; }
+  .menu .mi.prim { background: var(--sea-green); color: var(--midnight); font-weight: 600; }
+  .menu .mi svg { width: 15px; height: 15px; }
+  .menu .mi kbd { margin-left: auto; font-family: var(--mono); font-size: 11px; opacity: .7; }
+  .menu .sep { height: 6px; }
+  .menu .mi.warn { color: #C42A50; }
+</style>
+</head>
+<body>
+<div class="sheet">
+  <div class="sheet-title"><h1>Mockup C · Ops desk</h1><p>Compact light layout with an icon rail and a stage flow. The pipeline is shown as rows, one per stage, and every stage fits on one screen.</p></div>
+  <div class="frame-label">Dashboard</div>
+  <div class="frame" id="dash"></div>
+  <div class="frame-label">Pipeline · swimlanes, card menu open</div>
+  <div class="frame" id="pipe"></div>
+</div>
+<script src="data.js"></script>
+<script>
+const { stages, phases, cars, stuck, followUps, stats } = MOCK;
+const label = k => stages.find(s => s.key === k).label;
+
+const rail = active => `<nav class="rail"><div class="mark">${ICON('car')}</div>
+  ${NAV.map(([k, l]) => `<div class="it ${k === active ? 'on' : ''}">${ICON(k)}${l}</div>`).join('')}
+  <div class="grow"></div><div class="it">${ICON('moon')}Theme</div><div class="it">${ICON('settings')}Settings</div></nav>`;
+const bar = (title, crumb, right = '') => `<div class="bar"><div><h2>${title}</h2><div class="crumb">${crumb}</div></div><div class="sp"></div>${right}
+  <div class="search">${ICON('search')}Search VIN, make or model<kbd>/</kbd></div><button class="btn primary">${ICON('plus')}Add car</button></div>`;
+
+const phaseCol = { buying: 'var(--buying-tint)', shipping: 'var(--shipping-tint)', clearing: 'var(--clearing-tint)', preparing: 'var(--preparing-tint)', selling: 'var(--selling-tint)' };
+const phaseInk = { buying: 'var(--buying-text)', shipping: 'var(--shipping-text)', clearing: 'var(--clearing-text)', preparing: 'var(--preparing-text)', selling: 'var(--selling-text)' };
+
+const attention = [
+  ...stuck.slice(0, 4).map(c => ({ kind: 'stuck', t: `${c.make} ${c.model}`, sub: `${label(c.stage)} · ${c.location}`, what: `<span class="mono">+${c.over} d</span> over limit`, go: 'Open car' })),
+  ...followUps.slice(1, 4).map(f => ({ kind: 'lead', t: f.customer, sub: `${f.car} · ${f.note}`, what: `Follow-up ${f.due.toLowerCase()}`, go: 'Log call' })),
+];
+
+const tied = [['buying', 61200], ['shipping', 118400], ['clearing', 96300], ['preparing', 58900], ['selling', 78060]];
+const tiedTotal = tied.reduce((a, [, v]) => a + v, 0);
+const eur = v => '€' + v.toLocaleString('en-US') + '.00';
+
+document.getElementById('dash').innerHTML = rail('dashboard') + `<div class="main">
+  ${bar('Dashboard', 'Monday, 21 December 2026')}
+  <div class="body">
+    <div class="kpis">
+      <div class="panel kpi"><div class="ic" style="background:var(--buying-tint)">${ICON('inventory')}</div><div><div class="k">Cars in stock</div><div class="v">${stats.inStock}</div></div></div>
+      <div class="panel kpi"><div class="ic" style="background:var(--shipping-tint);color:var(--shipping-text)">${ICON('clock')}</div><div><div class="k">Money tied up</div><div class="v mono">${stats.tiedUp}</div></div></div>
+      <div class="panel kpi"><div class="ic" style="background:var(--selling-tint);color:var(--selling-text)">${ICON('arrow')}</div><div><div class="k">Profit this month · ${stats.soldCount} sold</div><div class="v mono">${stats.profit}</div></div></div>
+      <div class="panel kpi"><div class="ic" style="background:rgb(239 71 111 / 12%);color:#C42A50">${ICON('alert')}</div><div><div class="k">Stuck cars</div><div class="v" style="color:#C42A50">${stats.stuckCount}</div></div></div>
+    </div>
+    <div class="panel">
+      <h3>Pipeline flow <span class="r">Red markers show stuck cars. Click a stage to filter.</span></h3>
+      <div class="rail-flow">${stages.map(s => {
+        const st = cars.filter(c => c.stage === s.key && c.stuck).length;
+        return `<div class="node"><div class="c ${s.phase}">${s.count}${st ? `<span class="s">${st}</span>` : ''}</div><div class="l">${s.label}</div></div>`; }).join('')}</div>
+      <div class="phase-row">${phases.map(p => `<span style="background:${phaseCol[p.key]};color:${phaseInk[p.key]}">${p.label}</span>`).join('')}</div>
+    </div>
+    <div class="two">
+      <div class="panel"><h3>Needs attention today <span class="r">${attention.length} items</span></h3>
+        <div class="att">${attention.map(a => `<div class="att-i"><span class="ico ${a.kind}">${ICON(a.kind === 'stuck' ? 'alert' : 'leads')}</span>
+          <div><b>${a.t}</b><div class="sub">${a.sub}</div></div><span class="what">${a.what}</span><span class="go">${a.go}</span></div>`).join('')}</div>
+      </div>
+      <div class="panel"><h3>Money tied up by phase <span class="r mono">${eur(tiedTotal)}</span></h3>
+        <div class="stack">${tied.map(([k, v]) => `<i style="flex:${v};background:var(--${k})"></i>`).join('')}</div>
+        <div class="stack-l">${tied.map(([k, v]) => `<span><i class="dot ${k}"></i>${phases.find(p => p.key === k).label}</span><span class="mono">${eur(v)}</span>`).join('')}</div>
+        <div class="sales"><div class="mh" style="font-size:13px;font-weight:600;margin-bottom:4px">Latest sales</div>
+          <div class="sale"><span>Mercedes-Benz GLC 220d</span><span class="mono p">+€4,180.00</span><span class="m">11.5%</span></div>
+          <div class="sale"><span>Peugeot 508</span><span class="mono p">+€2,060.00</span><span class="m">9.4%</span></div>
+        </div>
+      </div>
+    </div>
+  </div></div>`;
+
+// Swimlane pipeline
+const mini = (c, extra = '') => `<div class="mini ${c.stuck ? 'stuck' : ''} ${extra}">
+  <b>${c.make} ${c.model}</b><span class="d ${c.stuck ? 'bad' : ''}">${c.days} d</span>
+  <span class="v">${c.vin ? '…' + c.vin : 'No VIN yet'} · ${c.year}</span>
+  <span class="x">${c.shipment ? ICON('lock') + c.shipment : c.location.split(',')[0]}</span></div>`;
+
+const menu = `<div class="menu">
+  <div class="mh">Audi Q5 · Paid, 6 days</div>
+  <div class="mi prim">${ICON('arrow')}Move to Awaiting pickup<kbd>→</kbd></div>
+  <div class="mi">${ICON('plus')}Add cost</div>
+  <div class="mi">${ICON('arrow')}<span>Back to Purchased</span><kbd>←</kbd></div>
+  <div class="sep"></div>
+  <div class="mi">${ICON('inventory')}Open car</div>
+</div>`;
+
+document.getElementById('pipe').innerHTML = rail('pipeline') + `<div class="main">
+  ${bar('Pipeline', '30 cars · 7 stuck', `<div class="tools"><div class="seg"><span>${ICON('pipeline')}Columns</span><span class="on">${ICON('inventory')}Rows</span></div><span class="chip">${ICON('alert')}Stuck only · 7</span><span class="chip">${ICON('filter')}Filters</span></div>`)}
+  <div class="body"><div class="swim">${stages.map(s => {
+    const cs = cars.filter(c => c.stage === s.key);
+    return `<div class="lane"><div class="lh"><span class="bar-c" style="background:var(--${s.phase})"></span><b>${s.label}</b><span class="n">${s.count}${s.limit ? ` · ${s.limit} d` : ''}</span></div>
+      <div class="cards">${cs.map(c => {
+        if (c.make === 'Audi' && c.model === 'Q5') return `<div style="position:relative">${mini(c, 'sel')}${menu}</div>`;
+        return mini(c); }).join('')}</div></div>`; }).join('')}
+  </div></div></div>`;
+</script>
+</body>
+</html>

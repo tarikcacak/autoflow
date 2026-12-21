@@ -1,0 +1,150 @@
+"""The FastAPI app. It listens on 127.0.0.1 only (spec concern 3)."""
+
+import sys
+from collections.abc import Callable
+from urllib.parse import urlsplit
+from datetime import datetime
+from pathlib import Path
+
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import FileResponse, JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
+
+from app import config, migrate
+from app.db import make_engine
+from app.errors import Invalid, NotFound
+from app.routes import (
+    cars,
+    costs,
+    customers,
+    dashboard,
+    documents,
+    leads,
+    pipeline,
+    sales,
+    settings,
+    shipments,
+    suppliers,
+)
+from app.stages import RuleError
+
+
+def _error(status: int, code: str, message: str, fields: dict | None = None) -> JSONResponse:
+    body: dict = {"code": code, "message": message}
+    if fields:
+        body["fields"] = fields
+    return JSONResponse({"error": body}, status_code=status)
+
+
+def _hostname(value: str) -> str | None:
+    """The host name in a Host header ("127.0.0.1:8000") or an Origin ("http://localhost:5173")."""
+    if not value or value == "null":
+        return None
+    try:
+        return urlsplit(value if "//" in value else f"//{value}").hostname
+    except ValueError:
+        return None
+
+
+def _field_name(loc) -> str:
+    parts = [str(p) for p in loc if p not in ("body", "query", "path")]
+    return ".".join(parts) or "body"
+
+
+def create_app(data_dir: Path | None = None, clock: Callable[[], datetime] | None = None,
+               seed_if_new: bool = True) -> FastAPI:
+    base = Path(data_dir) if data_dir else config.data_dir()
+    db_file = config.db_path(base)
+    is_new = not db_file.exists()
+    engine = make_engine(db_file)
+    migrate.upgrade(engine)
+    if is_new and seed_if_new:
+        from app.seed import seed_sample
+
+        with engine.begin() as conn:
+            seed_sample(conn, datetime.now())
+
+    app = FastAPI(title="AutoFlow", docs_url="/api/docs", openapi_url="/api/openapi.json")
+    app.state.engine = engine
+    app.state.clock = clock or datetime.now
+    app.state.uploads = config.uploads_dir(base)
+    app.state.data_dir = base
+
+    allowed = config.allowed_hosts()
+
+    @app.middleware("http")
+    async def _same_machine_only(request: Request, call_next):
+        # Binding to 127.0.0.1 doesn't stop the browser: any website the user has open can send it requests.
+        # 1. Answer only requests addressed to an allowed host name. This stops DNS rebinding, where another
+        #    site's name is pointed at 127.0.0.1 so it can read the answers.
+        host = _hostname(request.headers.get("host", ""))
+        if host not in allowed:
+            return _error(400, "bad_host", "AutoFlow only answers requests addressed to this machine.")
+        # 2. A change must come from a page on an allowed host, not from a form or upload on another site.
+        if request.method not in ("GET", "HEAD", "OPTIONS"):
+            origin = request.headers.get("origin")
+            cross_site = request.headers.get("sec-fetch-site") == "cross-site"
+            if cross_site or (origin is not None and _hostname(origin) not in allowed):
+                return _error(403, "cross_site", "Changes can only be made from AutoFlow itself.")
+        return await call_next(request)
+
+    @app.exception_handler(RuleError)
+    async def _rule(_: Request, e: RuleError):
+        return _error(409, e.code, e.message)
+
+    @app.exception_handler(Invalid)
+    async def _invalid(_: Request, e: Invalid):
+        return _error(422, "invalid", e.message, e.fields)
+
+    @app.exception_handler(NotFound)
+    async def _not_found(_: Request, e: NotFound):
+        return _error(404, "not_found", e.message)
+
+    @app.exception_handler(RequestValidationError)
+    async def _validation(_: Request, e: RequestValidationError):
+        fields = {_field_name(err["loc"]): err["msg"] for err in e.errors()}
+        return _error(422, "invalid", "Check the highlighted fields.", fields)
+
+    @app.exception_handler(StarletteHTTPException)
+    async def _http(_: Request, e: StarletteHTTPException):
+        return _error(e.status_code, "http", str(e.detail))
+
+    @app.get("/api/health")
+    def health():
+        return {"ok": True, "app": "AutoFlow"}
+
+    for module in (dashboard, cars, pipeline, costs, sales, documents, suppliers, customers, leads, shipments, settings):
+        app.include_router(module.router, prefix="/api")
+
+    # Serve the built frontend when it exists (npm run build), so one server is enough for daily use.
+    dist = config.ROOT / "frontend" / "dist"
+    if dist.exists():
+        @app.get("/{path:path}", include_in_schema=False)
+        def spa(path: str):
+            if path.startswith("api/"):
+                return _error(404, "not_found", "No such API endpoint.")
+            target = (dist / path).resolve()
+            if path and target.is_file() and dist.resolve() in target.parents:
+                return FileResponse(target)
+            return FileResponse(dist / "index.html")
+
+    return app
+
+
+def run() -> None:
+    import uvicorn
+
+    reload = "--reload" in sys.argv
+    uvicorn.run(
+        "app.main:create_app",
+        factory=True,
+        host=config.HOST,
+        port=config.PORT,
+        reload=reload,
+        reload_dirs=[str(Path(__file__).parent)] if reload else None,
+    )
+
+
+if __name__ == "__main__":
+    run()
