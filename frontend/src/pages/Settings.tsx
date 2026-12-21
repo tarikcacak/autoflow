@@ -63,7 +63,7 @@ function Limits({ settings }: { settings: Settings }) {
             <span className="flex items-center gap-2"><i className={`dot ${s.phase}`} />{s.label}</span>
             <span className="flex flex-col">
               <span className="flex items-center gap-2">
-                <input className="input mono !py-[6px]" inputMode="numeric" value={values[s.key]} aria-invalid={!!errors[s.key]}
+                <input className="input mono !h-[32px]" inputMode="numeric" value={values[s.key]} aria-invalid={!!errors[s.key]}
                   aria-label={`${s.label} limit in days`} placeholder="none" onChange={(e) => setValues({ ...values, [s.key as StageKey]: e.target.value })} />
                 <span className="text-muted text-[12px]">d</span>
               </span>

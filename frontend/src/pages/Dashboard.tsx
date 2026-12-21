@@ -44,7 +44,6 @@ export function Dashboard() {
 function DashboardBody({ d }: { d: D }) {
   const nav = useNavigate();
   const stagesByPhase = (p: string) => d.stages.filter((s) => s.phase === p);
-  const month = (m: string) => new Date(`${m}-01T00:00:00`).toLocaleDateString("en-GB", { month: "short" });
   const first = d.sold_per_month[0]?.month;
   const last = d.sold_per_month[d.sold_per_month.length - 1]?.month;
   const range = first && last
@@ -100,7 +99,7 @@ function DashboardBody({ d }: { d: D }) {
         </section>
         <section className="panel">
           <div className="text-muted">Sold per month</div>
-          <div className="h-[56px] mt-3" aria-label={`Cars sold per month, ${range}`} role="img">
+          <div className="h-[36px] mt-3" aria-label={`Cars sold per month, ${range}`} role="img">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={d.sold_per_month} margin={{ top: 0, right: 0, bottom: 0, left: 0 }} barCategoryGap={3}>
                 <XAxis dataKey="month" hide />
@@ -111,7 +110,7 @@ function DashboardBody({ d }: { d: D }) {
                   formatter={(v) => [`${v} sold`, ""]}
                   separator=""
                 />
-                <Bar dataKey="count" radius={[3, 3, 3, 3]} minPointSize={3} isAnimationActive={false}>
+                <Bar dataKey="count" radius={[3, 3, 3, 3]} minPointSize={4} isAnimationActive={false}>
                   {d.sold_per_month.map((m, i) => (
                     <Cell key={m.month} fill={i === d.sold_per_month.length - 1 ? "var(--sea-green)" : "rgb(6 214 160 / 35%)"} />
                   ))}
@@ -119,10 +118,7 @@ function DashboardBody({ d }: { d: D }) {
               </BarChart>
             </ResponsiveContainer>
           </div>
-          <div className="text-[13px] text-muted mt-2 flex justify-between">
-            <span>{range}</span>
-            <span className="mono">{last ? `${month(last)}: ${d.sold_per_month[d.sold_per_month.length - 1].count}` : ""}</span>
-          </div>
+          <div className="text-[13px] text-muted mt-2">{range}</div>
         </section>
       </div>
 
@@ -134,13 +130,13 @@ function DashboardBody({ d }: { d: D }) {
           ) : (
             <div className="grid gap-3 grid-cols-1 sm:grid-cols-2" data-testid="stuck-list">
               {d.stuck.map((c) => (
-                <Link key={c.id} to={`/cars/${c.id}`} className="plain rounded-xl px-4 py-[14px] grid grid-cols-[1fr_auto] gap-x-[10px] gap-y-[6px]"
+                <Link key={c.id} to={`/cars/${c.id}`} className="plain rounded-xl px-4 py-[14px] grid grid-cols-[1fr_auto] content-start gap-x-[10px] gap-y-[6px]"
                   style={{ background: "var(--stuck-bg)" }} data-testid="stuck-card">
                   <span className="font-semibold text-strong">{c.make} {c.model}</span>
                   <span className="mono font-medium text-right text-over">+{c.over} d</span>
-                  <span className="col-span-2 text-[12px] text-muted flex gap-2 items-center flex-wrap">
+                  <span className="col-span-2 text-[12px] text-muted flex gap-2 items-center">
                     <StageBadge stage={c.stage} />
-                    {c.days} of {c.limit} days{c.location ? ` · ${c.location}` : ""}
+                    <span className="min-w-0">{c.days} of {c.limit} days{c.location ? ` · ${c.location}` : ""}</span>
                   </span>
                 </Link>
               ))}
@@ -158,8 +154,8 @@ function DashboardBody({ d }: { d: D }) {
                   style={{ background: i % 2 === 0 ? "var(--faint)" : undefined }}>
                   <b className="font-semibold text-strong">{f.customer.name}</b>
                   <span className={`text-[12px] font-semibold text-right ${f.overdue ? "text-over" : "text-ink"}`}>{dueLabel(f.follow_up_on, d.today)}</span>
-                  <span className="text-[12px] text-muted">{f.car?.label ?? "No car picked yet"}</span>
-                  <span className="text-[12px] text-muted text-right">{f.notes}</span>
+                  <span className="text-[12px] text-muted">{f.car?.label ?? f.notes}</span>
+                  <span className="text-[12px] text-muted text-right">{f.car ? f.notes : ""}</span>
                 </Link>
               ))}
             </div>

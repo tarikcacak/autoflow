@@ -89,7 +89,7 @@ function BoardView({ board, phase, setPhase }: { board: Board; phase: PhaseKey; 
       )}
 
       <div
-        className="grid gap-5 flex-1 min-h-0 items-start grid-cols-1 md:[grid-template-columns:var(--lanes)]"
+        className="grid gap-5 flex-1 items-start md:items-stretch grid-cols-1 md:[grid-template-columns:var(--lanes)]"
         style={{ ["--lanes" as string]: `repeat(${lanes.length}, minmax(0, 1fr))` }}
         data-lanes={lanes.length}
       >

@@ -17,7 +17,7 @@ Open http://127.0.0.1:5173. On the first start the database is new, so it is fil
 | Command | What it does |
 |---------|--------------|
 | `npm run dev` | Starts the backend and the frontend together |
-| `npm test` | Backend tests (pytest), frontend tests (Vitest), then end-to-end tests (Playwright with Chrome). Needs nothing else running, and never touches `data/` |
+| `npm test` | Runs all three suites (pytest, Vitest, Playwright with Chrome) even if one fails, prints a PASS/FAIL summary and exits non-zero if any test failed. Needs nothing else running, and never touches `data/` |
 | `npm run seed` | Resets the database to the sample data. **Refuses** if the database holds any real (non-sample) record |
 | `npm run seed -- --force` | Resets even when real data exists. Everything is replaced |
 | `npm run seed -- --empty` | A clean, empty database for real use (add `--force` if real data exists) |
@@ -54,6 +54,14 @@ The backend listens on `127.0.0.1` only, so only the machine it runs on can reac
   - Phases 4–7: the mockup B shell (bundled fonts, light/dark, sidebar with stuck badge, global search), Dashboard, Pipeline (phase tabs, lanes, shipment groups, buttons and drag to the next lane only), Inventory (filters and sort in the URL), Car detail (Overview, Timeline, Costs and profit, Documents, Sale), Shipments, Customers, Suppliers, Leads, Settings.
   - Phase 8: Playwright end-to-end suite, phone layouts, and a WCAG AA contrast test over the colour tokens.
   - Tests: 87 pytest, 80 Vitest, 13 Playwright.
+- 2026-12-21: `npm test` runs all three suites even after a failure, prints a PASS/FAIL summary and exits non-zero on any failure (`scripts/test-all.mjs`). Testing rules added to AGENTS.md.
+- 2026-12-21: Compared the running app with `docs/mockups/autoflow-final.html` in Playwright at 1440 x 900 (dark dashboard, dark pipeline, light dashboard) and fixed the differences:
+  - The root font size was 14px, so all Tailwind spacing came out 12.5% small. The root is back to 16px, with 14px text on `body` and the font's normal line height, as in the mockup. Paragraphs keep 1.45 so wrapped text stays readable.
+  - Form controls have one fixed height (38px), so inputs, selects and date fields line up.
+  - Dashboard: stuck cards keep the badge and the days text on one line, the Sold per month bars are 36px tall without the extra label, and a lead without a car shows its note instead of "No car picked yet".
+  - Pipeline: lanes reach the bottom of the window, with the next-phase hint at the bottom, and phase tabs use the mockup's padding.
+  - `e2e/design.spec.ts` checks these measurements. Tests: 87 pytest, 80 Vitest, 16 Playwright.
+  - Left as they are: the seed has 3 shipments, as the spec asks, where the mockup shows 4 in transit; follow-ups list the most overdue first, where the mockup lists Today first.
 
 ## Decisions made during the build
 
