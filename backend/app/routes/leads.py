@@ -1,0 +1,34 @@
+from fastapi import APIRouter
+
+from app.routes.deps import Conn, Now, Order, PageNo, PageSize
+from app.schemas import LeadIn
+from app.services import people
+
+router = APIRouter(tags=["leads"])
+
+
+@router.get("/leads")
+def list_(conn: Conn, now: Now, status: str | None = None, overdue: bool | None = None, due: bool | None = None,
+          customer_id: int | None = None, car_id: int | None = None, q: str | None = None, sort: str | None = None,
+          order: Order = "asc", page: PageNo = 1, page_size: PageSize = 25):
+    return people.list_leads(conn, now, status, overdue, due, customer_id, car_id, q, sort, order, page, page_size)
+
+
+@router.post("/leads", status_code=201)
+def create(body: LeadIn, conn: Conn, now: Now):
+    return people.create_lead(conn, body.data(), now)
+
+
+@router.get("/leads/{lead_id}")
+def get(lead_id: int, conn: Conn, now: Now):
+    return people.get_lead(conn, lead_id, now)
+
+
+@router.patch("/leads/{lead_id}")
+def update(lead_id: int, body: LeadIn, conn: Conn, now: Now):
+    return people.update_lead(conn, lead_id, body.data(), now)
+
+
+@router.delete("/leads/{lead_id}", status_code=204)
+def delete(lead_id: int, conn: Conn):
+    people.delete_lead(conn, lead_id)

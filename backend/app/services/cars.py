@@ -1,0 +1,316 @@
+"""Cars: create, read, update, delete, the inventory list and the board."""
+
+from datetime import datetime
+
+from sqlalchemy import or_, select
+from sqlalchemy.engine import Connection
+
+from app import db
+from app.errors import Invalid
+from app.money import eur, money
+from app.stages import (
+    PHASES,
+    STAGE_KEYS,
+    STAGE_LABEL,
+    STAGE_PHASE,
+    CarFacts,
+    allowed_actions,
+    check_delete,
+    stuck_info,
+)
+from app.services.common import (
+    add_event,
+    count,
+    get_row,
+    landed_costs_by_car,
+    money_in,
+    page,
+    sort_items,
+    validate_vin,
+)
+from app.services.settings import stage_limits
+
+FUELS = ("petrol", "diesel", "hybrid", "electric", "lpg", "other")
+EDITABLE = ("vin", "make", "model", "year", "mileage_km", "fuel", "color", "location", "supplier_id", "notes")
+REQUIRED_AFTER_SOURCING = {"vin": "VIN", "make": "Make", "model": "Model", "year": "Year", "supplier_id": "Supplier"}
+SORTABLE = {"vin", "make", "model", "year", "stage_index", "days_in_stage", "location", "landed_cost", "asking_price", "created_at"}
+
+
+def _open_shipments_by_car(conn: Connection, car_ids: list[int] | None = None) -> dict[int, dict]:
+    q = (
+        select(db.shipment_cars.c.car_id, db.shipments.c.id, db.shipments.c.reference, db.shipments.c.stage)
+        .join(db.shipments, db.shipments.c.id == db.shipment_cars.c.shipment_id)
+        .where(db.shipments.c.stage != "arrived")
+    )
+    if car_ids is not None:
+        q = q.where(db.shipment_cars.c.car_id.in_(car_ids))
+    return {r.car_id: {"id": r.id, "reference": r.reference, "stage": r.stage} for r in conn.execute(q)}
+
+
+def _supplier_names(conn: Connection) -> dict[int, str]:
+    return {r.id: r.name for r in conn.execute(select(db.suppliers.c.id, db.suppliers.c.name))}
+
+
+def car_out(car: dict, now: datetime, limits: dict, landed: int, shipment: dict | None,
+            supplier_name: str | None = None) -> dict:
+    s = stuck_info(car["stage"], car["stage_entered_at"], now, limits)
+    active = car["status"] == "active"
+    facts = CarFacts(stage=car["stage"], status=car["status"], locked_by_shipment=shipment["reference"] if shipment else None)
+    return {
+        "id": car["id"],
+        "vin": car["vin"],
+        "make": car["make"],
+        "model": car["model"],
+        "year": car["year"],
+        "mileage_km": car["mileage_km"],
+        "fuel": car["fuel"],
+        "color": car["color"],
+        "location": car["location"],
+        "supplier_id": car["supplier_id"],
+        "supplier_name": supplier_name,
+        "asking_price": money(car["asking_price_cents"], car["asking_price_currency"]),
+        "stage": car["stage"],
+        "stage_label": STAGE_LABEL[car["stage"]],
+        "stage_index": STAGE_KEYS.index(car["stage"]),
+        "phase": STAGE_PHASE[car["stage"]],
+        "stage_entered_at": car["stage_entered_at"].isoformat(timespec="seconds"),
+        "status": car["status"],
+        "dropped_reason": car["dropped_reason"],
+        "notes": car["notes"],
+        "days_in_stage": s["days"],
+        "stage_limit": s["limit"],
+        "stuck": s["stuck"] and active,
+        "over": s["over"] if active else 0,
+        "landed_cost": eur(landed),
+        "shipment": shipment,
+        "actions": allowed_actions(facts),
+        "is_sample": car["is_sample"],
+        "created_at": car["created_at"].isoformat(timespec="seconds"),
+    }
+
+
+def get_car(conn: Connection, car_id: int, now: datetime) -> dict:
+    car = get_row(conn, db.cars, car_id, "Car")
+    limits = stage_limits(conn)
+    landed = landed_costs_by_car(conn, [car_id]).get(car_id, 0)
+    ship = _open_shipments_by_car(conn, [car_id]).get(car_id)
+    supplier = None
+    if car["supplier_id"]:
+        supplier = conn.execute(select(db.suppliers.c.name).where(db.suppliers.c.id == car["supplier_id"])).scalar()
+    out = car_out(car, now, limits, landed, ship, supplier)
+    # Every shipment the car has been in, newest first, for the Overview link.
+    out["shipments"] = [
+        {"id": r.id, "reference": r.reference, "stage": r.stage}
+        for r in conn.execute(
+            select(db.shipments.c.id, db.shipments.c.reference, db.shipments.c.stage)
+            .join(db.shipment_cars, db.shipment_cars.c.shipment_id == db.shipments.c.id)
+            .where(db.shipment_cars.c.car_id == car_id)
+            .order_by(db.shipments.c.id.desc())
+        )
+    ]
+    return out
+
+
+def _validate_fields(conn: Connection, data: dict, car_id: int | None, now: datetime) -> dict:
+    values: dict = {}
+    errors: dict[str, str] = {}
+    for key in ("make", "model", "color", "location", "notes"):
+        if key in data:
+            v = data[key]
+            values[key] = v.strip() if isinstance(v, str) and v.strip() else None
+    if "year" in data:
+        y = data["year"]
+        if y is not None and not (1950 <= y <= now.year + 1):
+            errors["year"] = f"Enter a year from 1950 to {now.year + 1}."
+        values["year"] = y
+    if "mileage_km" in data:
+        m = data["mileage_km"]
+        if m is not None and m < 0:
+            errors["mileage_km"] = "Mileage can't be negative."
+        values["mileage_km"] = m
+    if "fuel" in data:
+        f = data["fuel"] or None
+        if f is not None and f not in FUELS:
+            errors["fuel"] = "Pick a fuel from the list."
+        values["fuel"] = f
+    if "supplier_id" in data:
+        sid = data["supplier_id"]
+        if sid is not None and not conn.execute(select(db.suppliers.c.id).where(db.suppliers.c.id == sid)).first():
+            errors["supplier_id"] = "Pick a supplier from the list."
+        values["supplier_id"] = sid
+    if "asking_price" in data:
+        ap = data["asking_price"]
+        if ap is None:
+            values["asking_price_cents"], values["asking_price_currency"] = None, None
+        else:
+            try:
+                cents, currency, _ = money_in(ap, "asking_price")
+                values["asking_price_cents"], values["asking_price_currency"] = cents, currency
+            except Invalid as e:
+                errors.update(e.fields)
+    if "vin" in data:
+        try:
+            values["vin"] = validate_vin(conn, data["vin"], car_id)
+        except Invalid as e:
+            errors.update(e.fields)
+    for key in ("make", "model"):
+        if key in values and not values[key]:
+            errors[key] = f"Enter the {key}."
+    if errors:
+        raise Invalid("Check the highlighted fields.", errors)
+    return values
+
+
+def create_car(conn: Connection, data: dict, now: datetime) -> dict:
+    if not data.get("make") or not data.get("model"):
+        raise Invalid("Check the highlighted fields.", {
+            **({"make": "Enter the make."} if not data.get("make") else {}),
+            **({"model": "Enter the model."} if not data.get("model") else {}),
+        })
+    values = _validate_fields(conn, {k: data.get(k) for k in EDITABLE + ("asking_price",) if k in data}, None, now)
+    purchase = None
+    if data.get("purchase_cost"):
+        try:
+            purchase = money_in(data["purchase_cost"], "purchase_cost", conn)
+        except Invalid as e:
+            raise Invalid("Check the highlighted fields.", e.fields) from None
+    car_id = conn.execute(
+        db.cars.insert().values(
+            **values, stage="sourcing", stage_entered_at=now, status="active", created_at=now, updated_at=now
+        )
+    ).inserted_primary_key[0]
+    add_event(conn, car_id, None, "sourcing", "move", now, "Car added")
+    if purchase:
+        cents, currency, rate = purchase
+        conn.execute(
+            db.costs.insert().values(
+                car_id=car_id, category="purchase", description="Purchase price", amount_cents=cents,
+                currency=currency, rate_to_eur=rate, incurred_on=now.date(), created_at=now, updated_at=now,
+            )
+        )
+    return get_car(conn, car_id, now)
+
+
+def update_car(conn: Connection, car_id: int, data: dict, now: datetime) -> dict:
+    car = get_row(conn, db.cars, car_id, "Car")
+    values = _validate_fields(conn, {k: v for k, v in data.items() if k in EDITABLE + ("asking_price",)}, car_id, now)
+    if car["stage"] != "sourcing" and car["status"] == "active":
+        errors = {k: f"{label} is required once a car is past Sourcing." for k, label in REQUIRED_AFTER_SOURCING.items()
+                  if k in values and not values[k]}
+        if errors:
+            raise Invalid("Check the highlighted fields.", errors)
+    if values:
+        conn.execute(db.cars.update().where(db.cars.c.id == car_id).values(**values, updated_at=now))
+    return get_car(conn, car_id, now)
+
+
+def delete_car(conn: Connection, car_id: int) -> None:
+    car = get_row(conn, db.cars, car_id, "Car")
+    has_records = any(
+        count(conn, t, t.c.car_id == car_id) for t in (db.costs, db.documents, db.sales, db.shipment_cars)
+    )
+    check_delete(car["stage"], car["status"], has_records)
+    conn.execute(db.leads.update().where(db.leads.c.car_id == car_id).values(car_id=None))
+    conn.execute(db.stage_events.delete().where(db.stage_events.c.car_id == car_id))
+    conn.execute(db.cars.delete().where(db.cars.c.id == car_id))
+
+
+def _all_cars_out(conn: Connection, now: datetime, where=()) -> list[dict]:
+    rows = [dict(r) for r in conn.execute(select(db.cars).where(*where)).mappings()]
+    ids = [r["id"] for r in rows]
+    limits = stage_limits(conn)
+    landed = landed_costs_by_car(conn, ids)
+    ships = _open_shipments_by_car(conn, ids)
+    names = _supplier_names(conn)
+    return [car_out(r, now, limits, landed.get(r["id"], 0), ships.get(r["id"]), names.get(r["supplier_id"])) for r in rows]
+
+
+def list_cars(conn: Connection, now: datetime, q: str | None = None, stage: list[str] | None = None,
+              make: str | None = None, year_from: int | None = None, year_to: int | None = None,
+              location: str | None = None, status: str | None = None, stuck: bool | None = None,
+              sort: str | None = None, order: str = "asc", page_no: int = 1, page_size: int = 25) -> dict:
+    where = []
+    if q:
+        like = f"%{q.strip()}%"
+        where.append(or_(db.cars.c.vin.ilike(like), db.cars.c.make.ilike(like), db.cars.c.model.ilike(like),
+                         (db.cars.c.make + " " + db.cars.c.model).ilike(like)))
+    if status in ("active", "dropped"):
+        where.append(db.cars.c.status == status)
+    elif status != "all":
+        where.append(db.cars.c.status == "active")
+    if stage:
+        bad = [s for s in stage if s not in STAGE_KEYS]
+        if bad:
+            raise Invalid("Unknown stage.", {"stage": f"Unknown stage {bad[0]}."})
+        where.append(db.cars.c.stage.in_(stage))
+    if make:
+        where.append(db.cars.c.make.ilike(make))
+    if year_from is not None:
+        where.append(db.cars.c.year >= year_from)
+    if year_to is not None:
+        where.append(db.cars.c.year <= year_to)
+    if location:
+        where.append(db.cars.c.location.ilike(f"%{location}%"))
+    items = _all_cars_out(conn, now, where)
+    if stuck:
+        items = [i for i in items if i["stuck"]]
+    for i in items:
+        i["landed_cost_cents"] = i["landed_cost"]["cents"]
+    key = {"landed_cost": "landed_cost_cents", "stage": "stage_index", "days": "days_in_stage"}.get(sort or "", sort)
+    items = sort_items(items, key, order, SORTABLE | {"landed_cost_cents"}, "created_at")
+    if not sort:
+        items.reverse()  # newest first by default
+    return page(items, page_no, page_size)
+
+
+def filter_options(conn: Connection) -> dict:
+    makes = sorted({r[0] for r in conn.execute(select(db.cars.c.make).distinct()) if r[0]}, key=str.lower)
+    locations = sorted({r[0] for r in conn.execute(select(db.cars.c.location).distinct()) if r[0]}, key=str.lower)
+    return {"makes": makes, "locations": locations}
+
+
+def board(conn: Connection, now: datetime) -> dict:
+    cars = _all_cars_out(conn, now, [db.cars.c.status == "active"])
+    limits = stage_limits(conn)
+    stages = []
+    for key in STAGE_KEYS:
+        in_stage = sorted((c for c in cars if c["stage"] == key), key=lambda c: (-c["over"], -c["days_in_stage"]))
+        stages.append({
+            "key": key,
+            "label": STAGE_LABEL[key],
+            "phase": STAGE_PHASE[key],
+            "limit": limits[key],
+            "count": len(in_stage),
+            "stuck": sum(1 for c in in_stage if c["stuck"]),
+            "cars": [_card(c) for c in in_stage],
+        })
+    phases = [
+        {
+            "key": k,
+            "label": label,
+            "count": sum(s["count"] for s in stages if s["phase"] == k),
+            "stuck": sum(s["stuck"] for s in stages if s["phase"] == k),
+            "stages": [s["key"] for s in stages if s["phase"] == k],
+        }
+        for k, label in PHASES
+    ]
+    return {"phases": phases, "stages": stages}
+
+
+def _card(c: dict) -> dict:
+    return {
+        "id": c["id"],
+        "make": c["make"],
+        "model": c["model"],
+        "year": c["year"],
+        "vin_tail": c["vin"][-6:] if c["vin"] else None,
+        "location": c["location"],
+        "stage": c["stage"],
+        "days": c["days_in_stage"],
+        "limit": c["stage_limit"],
+        "stuck": c["stuck"],
+        "over": c["over"],
+        "shipment": c["shipment"],
+        "actions": c["actions"],
+    }
+

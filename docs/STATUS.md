@@ -1,4 +1,43 @@
-The project has not yet started (no code yet).
+# Status
+
+The AutoFlow MVP from `docs/plan.md` is built (phases 0–8), and `npm test` passes.
+
+## How to run it
+
+You need Node.js 24 or later, [uv](https://docs.astral.sh/uv/) and Google Chrome (Chrome is only used by the end-to-end tests). uv installs Python 3.12 by itself.
+
+```bash
+npm install          # once
+uv sync              # once
+npm run dev          # API on http://127.0.0.1:8000, app on http://127.0.0.1:5173
+```
+
+Open http://127.0.0.1:5173. On the first start the database is new, so it is filled with sample data (about 34 cars, 8 suppliers, 15 customers, 12 leads, 3 shipments).
+
+| Command | What it does |
+|---------|--------------|
+| `npm run dev` | Starts the backend and the frontend together |
+| `npm test` | Backend tests (pytest), frontend tests (Vitest), then end-to-end tests (Playwright with Chrome). Needs nothing else running, and never touches `data/` |
+| `npm run seed` | Resets the database to the sample data. **Refuses** if the database holds any real (non-sample) record |
+| `npm run seed -- --force` | Resets even when real data exists. Everything is replaced |
+| `npm run seed -- --empty` | A clean, empty database for real use (add `--force` if real data exists) |
+| `npm run backup` | Writes `backups/autoflow-YYYYMMDD-HHMMSS.zip` with the database and uploads |
+| `npm run build` | Builds the frontend into `frontend/dist`. The backend then also serves the app on http://127.0.0.1:8000 |
+
+### Going live with real data
+
+1. `npm run backup`, then `npm run seed -- --empty`, or keep the sample data while learning and later use **Settings → Remove sample data** (your own records are kept).
+2. Run `npm run backup` at least weekly and copy the zip to another disk. Settings shows when the last backup was made.
+3. To restore, stop the app and unzip a backup so its `data/` folder replaces the current one.
+
+### Where things live
+
+- `data/autoflow.db` (SQLite) and `data/uploads/{car_id}/` hold all company data. Both are gitignored. Set `AUTOFLOW_DATA_DIR` to use another folder.
+- Schema changes go through Alembic (`backend/migrations/`). The app runs migrations at start, so never drop and reseed real data.
+
+### Network access (spec concern 3)
+
+The backend listens on `127.0.0.1` only, so only the machine it runs on can reach it. There is no sign-in yet: opening it to the office network (changing `HOST` in `backend/app/config.py` and Vite's `server.host`) lets anyone on that network read and change everything. Do that only on a trusted network, until sign-in arrives with Supabase.
 
 ## Done
 
@@ -6,4 +45,27 @@ The project has not yet started (no code yet).
 - 2026-12-21: Wrote `docs/spec.md` (MVP requirements, domain rules, data model, API, screens, design from `docs/BRAND.md`, testing, acceptance criteria). Open concerns are listed at the top of the spec.
 - 2026-12-21: Three dashboard + pipeline mockups in `docs/mockups/` (A classic, B phases/dark, C ops desk), each with a Playwright screenshot. Shared tokens in `brand.css`, sample data in `data.js`. Open the HTML directly in a browser.
 - 2026-12-21: Product named **AutoFlow** (old copied name "Accountable" replaced in AGENTS.md, spec and mockups). Chose Mockup B; added `docs/mockups/autoflow-final.html/.png` (car brand mark, dark dashboard + pipeline, light dashboard). `docs/spec.md` §5–6 now describe the B layout.
-- 2026-12-21: Wrote `docs/plan.md` (files that change, phased order of work, risks, proof). No code yet; next step is Phase 0 (scaffold).
+- 2026-12-21: Wrote `docs/plan.md` (files that change, phased order of work, risks, proof).
+- 2026-12-21: **Built the MVP, following `docs/plan.md`.**
+  - Phase 0: npm workspace + uv project; `npm run dev` and `npm test`.
+  - Phase 1: tables and the first Alembic migration, `money.py` (Decimal, half-up per line, BAM peg, USD rate per amount) and `stages.py` (one-step moves, entry requirements, cancel, drop/restore, delete, shipment lock, stuck).
+  - Phase 2: every endpoint in spec §4 with the `{error: {code, message, fields}}` format, paging, one transaction per request; dashboard numbers.
+  - Phase 3: seed with backdated history and `is_sample` flags, the seed guard (`--force`, `--empty`), Remove sample data, `npm run backup`, uploads.
+  - Phases 4–7: the mockup B shell (bundled fonts, light/dark, sidebar with stuck badge, global search), Dashboard, Pipeline (phase tabs, lanes, shipment groups, buttons and drag to the next lane only), Inventory (filters and sort in the URL), Car detail (Overview, Timeline, Costs and profit, Documents, Sale), Shipments, Customers, Suppliers, Leads, Settings.
+  - Phase 8: Playwright end-to-end suite, phone layouts, and a WCAG AA contrast test over the colour tokens.
+  - Tests: 87 pytest, 80 Vitest, 13 Playwright.
+
+## Decisions made during the build
+
+- **TanStack Table v8, not v9.** npm installed v9, which has a new API. v8 is the stable, widely used version.
+- **Cerulean and Raspberry fills are slightly darker where they carry white text** (`#0F7EA3`, `#CF3D60`). The brand colours with white text reach only 3.96:1 and 3.62:1, below the AA level the spec requires. Outlines, dots and chart bars keep the exact brand colours. The contrast test (`frontend/src/lib/contrast.test.ts`) checks every text/background pair.
+- **A few phase text colours are a little darker than in the mockup** (Clearing `#7A5400`, Preparing `#A13C1D`, Selling `#036B50`, muted ink at 72%), for the same reason.
+- **The request transaction commits before the response is sent** (`Depends(..., scope="function")`). With FastAPI's default, a fast client could read stale data on its next request. The end-to-end tests caught this as a flaky failure.
+- **Moving a reserved car back to Listed is a cancel**, so it asks whether the deposit was kept or refunded, as the spec says.
+- **A car past Purchased must keep a purchase cost.** Deleting its last one, or changing its category, is refused.
+- The sample dashboard's "Sold per month" chart is sparse, because the spec asks for 6 sold cars in the seed.
+
+## Still open
+
+- Spec concern 6: the accountant should check one sample month of profit before "profit trusted" counts as met. VAT amounts are typed in, and the app does not calculate VAT.
+- Automatic off-site backup is not part of the MVP.
