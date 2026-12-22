@@ -7,6 +7,7 @@ from sqlalchemy.engine import Connection
 
 from app import db
 from app.errors import Invalid
+from app.i18n import t
 from app.money import eur, money
 from app.services.cars import get_car
 from app.services.common import (
@@ -64,23 +65,23 @@ def _customer(conn: Connection, customer_id) -> int:
             select(db.customers.c.id).where(db.customers.c.id == customer_id)
         ).first()
     ):
-        raise Invalid("Pick a customer.", {"customer_id": "Pick a customer from the list."})
+        raise Invalid(t("Pick a customer."), {"customer_id": t("Pick a customer from the list.")})
     return customer_id
 
 
-def _need_date(value: date | None, field: str, label: str) -> date:
+def _need_date(value: date | None, field: str, message: str) -> date:
     if not value:
-        raise Invalid(f"Enter the {label}.", {field: f"Enter the {label}."})
+        raise Invalid(t(message), {field: t(message)})
     return value
 
 
 def reserve(conn: Connection, car_id: int, data: dict, now: datetime) -> dict:
     car = get_row(conn, db.cars, car_id, "Car")
     if car["stage"] != "listed" or car["status"] != "active":
-        raise RuleError("Only a car that is listed for sale can be reserved.", "not_listed")
+        raise RuleError(t("Only a car that is listed for sale can be reserved."), "not_listed")
     customer_id = _customer(conn, data.get("customer_id"))
     cents, currency, rate = money_in(data.get("deposit"), "deposit", conn, allow_zero=True)
-    reserved_on = _need_date(data.get("reserved_on"), "reserved_on", "reservation date")
+    reserved_on = _need_date(data.get("reserved_on"), "reserved_on", "Enter the reservation date.")
     conn.execute(
         db.sales.insert().values(
             car_id=car_id,
@@ -104,22 +105,23 @@ def sell(conn: Connection, car_id: int, data: dict, now: datetime) -> dict:
     car = get_row(conn, db.cars, car_id, "Car")
     sale = open_sale(conn, car_id)
     if car["stage"] != "reserved" or not sale:
-        raise RuleError("Only a reserved car can be sold. Reserve it first.", "not_reserved")
+        raise RuleError(t("Only a reserved car can be sold. Reserve it first."), "not_reserved")
     cents, currency, rate = money_in(data.get("sale_price"), "sale_price", conn)
     vat = data.get("sale_vat_cents")
     if vat is None or vat < 0:
         raise Invalid(
-            "Enter the VAT on the sale.", {"sale_vat_cents": "Enter the VAT amount (0 if none)."}
+            t("Enter the VAT on the sale."),
+            {"sale_vat_cents": t("Enter the VAT amount (0 if none).")},
         )
     if vat >= cents:
         raise Invalid(
-            "Check the VAT.", {"sale_vat_cents": "The VAT must be less than the sale price."}
+            t("Check the VAT."), {"sale_vat_cents": t("The VAT must be less than the sale price.")}
         )
-    sold_on = _need_date(data.get("sold_on"), "sold_on", "sale date")
+    sold_on = _need_date(data.get("sold_on"), "sold_on", "Enter the sale date.")
     if sale["reserved_on"] and sold_on < sale["reserved_on"]:
         raise Invalid(
-            "Check the sale date.",
-            {"sold_on": "The sale date can't be before the reservation date."},
+            t("Check the sale date."),
+            {"sold_on": t("The sale date can't be before the reservation date.")},
         )
     values = {
         "status": "sold",
@@ -144,12 +146,12 @@ def deliver(conn: Connection, car_id: int, data: dict, now: datetime) -> dict:
     car = get_row(conn, db.cars, car_id, "Car")
     sale = open_sale(conn, car_id)
     if car["stage"] != "sold" or not sale:
-        raise RuleError("Only a sold car can be delivered.", "not_sold")
-    delivered_on = _need_date(data.get("delivered_on"), "delivered_on", "delivery date")
+        raise RuleError(t("Only a sold car can be delivered."), "not_sold")
+    delivered_on = _need_date(data.get("delivered_on"), "delivered_on", "Enter the delivery date.")
     if sale["sold_on"] and delivered_on < sale["sold_on"]:
         raise Invalid(
-            "Check the delivery date.",
-            {"delivered_on": "The delivery date can't be before the sale date."},
+            t("Check the delivery date."),
+            {"delivered_on": t("The delivery date can't be before the sale date.")},
         )
     conn.execute(
         db.sales.update()
@@ -166,14 +168,14 @@ def _check_sale(s: dict) -> None:
     errors: dict[str, str] = {}
     price, vat = s.get("sale_price_cents"), s.get("sale_vat_cents")
     if price is not None and vat is not None and vat >= price:
-        errors["sale_vat_cents"] = "The VAT must be less than the sale price."
+        errors["sale_vat_cents"] = t("The VAT must be less than the sale price.")
     reserved, sold, delivered = s.get("reserved_on"), s.get("sold_on"), s.get("delivered_on")
     if reserved and sold and sold < reserved:
-        errors["sold_on"] = "The sale date can't be before the reservation date."
+        errors["sold_on"] = t("The sale date can't be before the reservation date.")
     if sold and delivered and delivered < sold:
-        errors["delivered_on"] = "The delivery date can't be before the sale date."
+        errors["delivered_on"] = t("The delivery date can't be before the sale date.")
     if errors:
-        raise Invalid("Check the highlighted fields.", errors)
+        raise Invalid(t("Check the highlighted fields."), errors)
 
 
 def update_sale(conn: Connection, sale_id: int, data: dict, now: datetime) -> dict:
@@ -187,7 +189,9 @@ def update_sale(conn: Connection, sale_id: int, data: dict, now: datetime) -> di
         c, cur, r = money_in(data["deposit"], "deposit", conn, allow_zero=True)
         values.update(deposit_cents=c, deposit_currency=cur, deposit_rate=r)
     if "reserved_on" in data:
-        values["reserved_on"] = _need_date(data["reserved_on"], "reserved_on", "reservation date")
+        values["reserved_on"] = _need_date(
+            data["reserved_on"], "reserved_on", "Enter the reservation date."
+        )
     if sale["status"] == "sold" or sale["sale_price_cents"] is not None:
         if "sale_price" in data:
             c, cur, r = money_in(data["sale_price"], "sale_price", conn)
@@ -196,14 +200,16 @@ def update_sale(conn: Connection, sale_id: int, data: dict, now: datetime) -> di
             vat = data["sale_vat_cents"]
             if vat is None or vat < 0:
                 raise Invalid(
-                    "Enter the VAT on the sale.",
-                    {"sale_vat_cents": "Enter the VAT amount (0 if none)."},
+                    t("Enter the VAT on the sale."),
+                    {"sale_vat_cents": t("Enter the VAT amount (0 if none).")},
                 )
             values["sale_vat_cents"] = vat
         if "sold_on" in data:
-            values["sold_on"] = _need_date(data["sold_on"], "sold_on", "sale date")
+            values["sold_on"] = _need_date(data["sold_on"], "sold_on", "Enter the sale date.")
     if "delivered_on" in data and sale["delivered_on"] is not None:
-        values["delivered_on"] = _need_date(data["delivered_on"], "delivered_on", "delivery date")
+        values["delivered_on"] = _need_date(
+            data["delivered_on"], "delivered_on", "Enter the delivery date."
+        )
     _check_sale(sale | values)
     if values:
         conn.execute(

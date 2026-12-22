@@ -1,4 +1,5 @@
 import { useId, type ReactNode } from "react";
+import { showMessage } from "../lib/validation";
 
 export function Field({
   label,
@@ -20,7 +21,7 @@ export function Field({
       {children(id, !!error)}
       {error ? (
         <span className="err" role="alert">
-          {error}
+          {showMessage(error)}
         </span>
       ) : hint ? (
         <span className="hint">{hint}</span>
@@ -37,7 +38,7 @@ export function FormError({ message }: { message?: string | null }) {
       style={{ background: "var(--stuck-bg)", color: "var(--over)" }}
       role="alert"
     >
-      {message}
+      {showMessage(message)}
     </div>
   );
 }

@@ -150,7 +150,7 @@ The backend enforces all of these rules. The frontend only offers moves that are
 - A shipment groups several cars into one truck or container load, with carrier, tracking number, departure and arrival dates.
 - A shipment's stage is one of Awaiting pickup, In transit or Arrived.
 - A car can be added to a shipment only if its stage equals the shipment's stage and the shipment has not arrived. A car belongs to at most one open shipment.
-- When a shipment moves one step forward or back, all of its cars move with it in one transaction. Each car gets a stage event with the note "Moved with shipment {reference}". The app writes this note itself, so it is shown in the picked language ("Mit Sendung {reference} bewegt", "Movido con el envío {reference}"), and that includes notes saved before languages were added. Notes people type on a move stay as they were typed.
+- When a shipment moves one step forward or back, all of its cars move with it in one transaction. Each car gets a stage event with the note "Moved with shipment {reference}". The app writes this note itself, so it is shown in the picked language ("Mit Sendung {reference} bewegt", "Movido con el envío {reference}"), and that includes notes saved before languages were added. The notes "Car added" and "Restored to Sourcing" are shown in the picked language too. Notes are stored in English, and notes people type on a move stay as they were typed.
 - Once a shipment has arrived, its cars are no longer locked and move on their own. The shipment can't move back from Arrived if any of its cars has moved past Arrived.
 - Removing a car from a shipment leaves the car's stage unchanged.
 
@@ -184,7 +184,7 @@ The backend enforces all of these rules. The frontend only offers moves that are
 
   Each language follows its own country's standard. Spanish groups thousands only from five digits up, so four-digit amounts have no dot.
 
-  Amount fields in forms take amounts written the same way: `1234.50` or `1,234.50` in English, `1234,50` or `1.234,50` in German, and `1234,50` or `12.345,50` in Spanish. In German and Spanish the comma is the decimal separator and the dot only groups thousands, so `1.234` means one thousand two hundred and thirty-four. The value sent to the API is the same in every language. The language never converts an amount into another currency.
+  Amount fields in forms take amounts written the same way: `1234.50` or `1,234.50` in English, `1234,50` or `1.234,50` in German, and `1234,50` or `12.345,50` in Spanish. In German and Spanish the comma is the decimal separator and the dot only groups thousands, so `1.234` means one thousand two hundred and thirty-four. In English the dot is the decimal point and the comma only groups thousands, so `12500,5` is not accepted. Rates such as the USD rate take a dot or a comma as the decimal point in every language. The value sent to the API is the same in every language. The language never converts an amount into another currency.
 - All totals are worked out by the backend. No total is stored or typed in.
 
 ### 2.6 Sales
@@ -253,7 +253,7 @@ The layout follows **Mockup B, "Phases"** (`docs/mockups/autoflow-final.html`). 
 
 ### Language
 
-- **Language picker:** a dropdown in the page header, just before the light/dark toggle, on every page. It lists each language in its own words: **English**, **Deutsch** and **Español**. It has the same 38 px height as the other header controls and shows the current language. On phones it sits in the top bar beside the light/dark toggle.
+- **Language picker:** a dropdown in the page header, just before the light/dark toggle, on every page. It lists each language in its own words: **English**, **Deutsch** and **Español**. It has the same 38 px height as the other header controls and shows the current language. On phones it stays beside the light/dark toggle in the page header.
 - **Instant change:** picking a language updates every word on the page at once, without a reload, and keeps the page, its filters, open dialogs and anything typed into a form. Data already loaded from the server, such as error messages and stage labels, is fetched again in the new language.
 - **Remembered:** the choice is saved in localStorage and used again after a reload. With nothing saved, the app is in English. It does not read the device or browser language.
 - **What changes:** every label, button, heading, placeholder, empty state, tooltip, error and confirmation, the stage, phase, cost category, fuel, lead status and shipment mode names, the page titles and the browser tab title. Dates, month names and numbers follow the language (for example `22 Dec 2026` / `22. Dez. 2026` / `22 dic 2026`). The page's `lang` attribute follows the language, so screen readers read it correctly.

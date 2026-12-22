@@ -18,7 +18,7 @@ from sqlalchemy.engine import Connection
 from app import config, db, migrate
 from app.money import rate_for
 from app.services.common import landed_costs_by_car
-from app.stages import STAGE_KEYS
+from app.stages import CAR_ADDED_NOTE, STAGE_KEYS
 
 SUPPLIERS = [
     (
@@ -661,7 +661,7 @@ def _seed_stage_history(conn: Connection, now: datetime, car: _SeededCar) -> Non
         from_stage=None,
         to_stage="sourcing",
         kind="move",
-        note="Car added",
+        note=CAR_ADDED_NOTE,
         at=car.moments[0],
     )
     for k in range(1, car.stage_index + 1):
@@ -909,7 +909,7 @@ def _seed_dropped_car(
         from_stage=None,
         to_stage="sourcing",
         kind="move",
-        note="Car added",
+        note=CAR_ADDED_NOTE,
         at=now - timedelta(days=20),
     )
     _ins(

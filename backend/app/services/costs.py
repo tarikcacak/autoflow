@@ -7,6 +7,7 @@ from sqlalchemy.engine import Connection
 
 from app import db
 from app.errors import Invalid
+from app.i18n import t
 from app.money import eur, margin_percent, money, to_eur_cents
 from app.services.common import get_row, money_in, net_sale_eur, open_sale
 from app.stages import STAGE_KEYS, RuleError
@@ -45,7 +46,7 @@ def _validate(conn: Connection, data: dict, existing: dict | None) -> dict:
     errors: dict[str, str] = {}
     category = data.get("category", existing["category"] if existing else None)
     if category not in CATEGORIES:
-        errors["category"] = "Pick a category."
+        errors["category"] = t("Pick a category.")
     if "description" in data:
         values["description"] = (data["description"] or "").strip() or None
     if "amount" in data or existing is None:
@@ -57,7 +58,7 @@ def _validate(conn: Connection, data: dict, existing: dict | None) -> dict:
     vat_flag = data.get("vat_reclaimable", existing["vat_reclaimable"] if existing else None)
     if category == "vat":
         if vat_flag is None:
-            errors["vat_reclaimable"] = "Say whether this VAT can be reclaimed."
+            errors["vat_reclaimable"] = t("Say whether this VAT can be reclaimed.")
         values["vat_reclaimable"] = vat_flag
     else:
         values["vat_reclaimable"] = None
@@ -65,7 +66,7 @@ def _validate(conn: Connection, data: dict, existing: dict | None) -> dict:
         values["incurred_on"] = data["incurred_on"]
     values["category"] = category
     if errors:
-        raise Invalid("Check the highlighted fields.", errors)
+        raise Invalid(t("Check the highlighted fields."), errors)
     return values
 
 
@@ -85,7 +86,7 @@ def _guard_purchase(conn: Connection, cost: dict, removing: bool) -> None:
     ).first()
     if not others:
         raise RuleError(
-            "This car is past Purchased, so it needs a purchase cost. Add another one first.",
+            t("This car is past Purchased, so it needs a purchase cost. Add another one first."),
             "purchase_required",
         )
 
@@ -159,4 +160,4 @@ def parse_date(value, field: str) -> date | None:
     try:
         return date.fromisoformat(value)
     except ValueError:
-        raise Invalid("Check the date.", {field: "Enter a date like 2026-12-21."}) from None
+        raise Invalid(t("Check the date."), {field: t("Enter a date like 2026-12-21.")}) from None

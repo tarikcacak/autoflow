@@ -1,29 +1,30 @@
+import { translate } from "../i18n";
 import type { Actions, Card, PhaseKey, StageKey } from "./types";
 
 export const APP_NAME = "AutoFlow";
 
-export const STAGES: { key: StageKey; label: string; short: string; phase: PhaseKey }[] = [
-  { key: "sourcing", label: "Sourcing", short: "Sourcing", phase: "buying" },
-  { key: "purchased", label: "Purchased", short: "Purchased", phase: "buying" },
-  { key: "paid", label: "Paid", short: "Paid", phase: "buying" },
-  { key: "awaiting_pickup", label: "Awaiting pickup", short: "Awaiting pickup", phase: "shipping" },
-  { key: "in_transit", label: "In transit", short: "In transit", phase: "shipping" },
-  { key: "arrived", label: "Arrived", short: "Arrived", phase: "shipping" },
-  { key: "customs", label: "Customs clearance", short: "Customs clearance", phase: "clearing" },
-  { key: "inspection", label: "Inspection / homologation", short: "Inspection", phase: "clearing" },
-  { key: "reconditioning", label: "Reconditioning", short: "Reconditioning", phase: "preparing" },
-  { key: "listed", label: "Listed for sale", short: "Listed for sale", phase: "selling" },
-  { key: "reserved", label: "Reserved", short: "Reserved", phase: "selling" },
-  { key: "sold", label: "Sold", short: "Sold", phase: "selling" },
-  { key: "delivered", label: "Delivered", short: "Delivered", phase: "selling" },
+export const STAGES: { key: StageKey; phase: PhaseKey }[] = [
+  { key: "sourcing", phase: "buying" },
+  { key: "purchased", phase: "buying" },
+  { key: "paid", phase: "buying" },
+  { key: "awaiting_pickup", phase: "shipping" },
+  { key: "in_transit", phase: "shipping" },
+  { key: "arrived", phase: "shipping" },
+  { key: "customs", phase: "clearing" },
+  { key: "inspection", phase: "clearing" },
+  { key: "reconditioning", phase: "preparing" },
+  { key: "listed", phase: "selling" },
+  { key: "reserved", phase: "selling" },
+  { key: "sold", phase: "selling" },
+  { key: "delivered", phase: "selling" },
 ];
 
-export const PHASES: { key: PhaseKey; label: string }[] = [
-  { key: "buying", label: "Buying" },
-  { key: "shipping", label: "Shipping" },
-  { key: "clearing", label: "Clearing" },
-  { key: "preparing", label: "Preparing" },
-  { key: "selling", label: "Selling" },
+export const PHASES: { key: PhaseKey }[] = [
+  { key: "buying" },
+  { key: "shipping" },
+  { key: "clearing" },
+  { key: "preparing" },
+  { key: "selling" },
 ];
 
 export const FORM_STAGES: StageKey[] = ["reserved", "sold", "delivered"];
@@ -31,10 +32,13 @@ export const SHIPMENT_STAGES: StageKey[] = ["awaiting_pickup", "in_transit", "ar
 
 const index = (s: StageKey) => STAGES.findIndex((x) => x.key === s);
 
+const isStage = (s: string): s is StageKey => STAGES.some((x) => x.key === s);
+
 export const stageLabel = (s: StageKey | null | undefined) =>
-  s ? (STAGES[index(s)]?.label ?? s) : "";
+  s ? (isStage(s) ? translate(`stages.${s}`) : s) : "";
+export const stageShort = (s: StageKey) => translate(`stagesShort.${s}`);
 export const phaseOf = (s: StageKey): PhaseKey => STAGES[index(s)].phase;
-export const phaseLabel = (p: PhaseKey) => PHASES.find((x) => x.key === p)!.label;
+export const phaseLabel = (p: PhaseKey) => translate(`phases.${p}`);
 export const stagesOf = (p: PhaseKey): StageKey[] =>
   STAGES.filter((s) => s.phase === p).map((s) => s.key);
 
@@ -86,11 +90,12 @@ export function defaultPhase(phases: { key: PhaseKey; stuck: number; count: numb
   return phases.find((p) => p.count > 0)?.key ?? "buying";
 }
 
-/** "8 / 14 d", or "8 d" when the stage has no limit. */
 export function daysLabel(days: number, limit: number | null): string {
-  return limit === null ? `${days} d` : `${days} / ${limit} d`;
+  return limit === null
+    ? translate("daysLimit.noLimit", { days })
+    : translate("daysLimit.withLimit", { days, limit });
 }
 
 export function stuckBadge(stuck: number): string | null {
-  return stuck > 0 ? `${stuck} stuck` : null;
+  return stuck > 0 ? translate("common.stuck", { count: stuck }) : null;
 }

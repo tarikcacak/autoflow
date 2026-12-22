@@ -6,11 +6,12 @@ from sqlalchemy import select
 from sqlalchemy.engine import Connection
 
 from app import db
+from app.i18n import stage_label
 from app.money import eur, margin_percent
 from app.services.cars import board
 from app.services.common import landed_costs_by_car, net_sale_eur
 from app.services.people import list_leads
-from app.stages import STAGE_LABEL, STAGE_PHASE, TIED_UP_STAGES
+from app.stages import STAGE_PHASE, TIED_UP_STAGES
 
 
 def _months_back(today: date, n: int) -> list[tuple[int, int]]:
@@ -66,7 +67,7 @@ def dashboard(conn: Connection, now: datetime) -> dict:
 
     stuck = sorted((c for c in all_cards if c["stuck"]), key=lambda c: (-c["over"], c["id"]))
     stuck_out = [
-        {**c, "stage_label": STAGE_LABEL[c["stage"]], "phase": STAGE_PHASE[c["stage"]]}
+        {**c, "stage_label": stage_label(c["stage"]), "phase": STAGE_PHASE[c["stage"]]}
         for c in stuck[:20]
     ]
     follow_ups = list_leads(conn, now, due=True, sort="follow_up_on", order="asc", page_size=50)[

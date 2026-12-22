@@ -8,7 +8,15 @@ export class MockReply {
 }
 
 export type MockHandler = (call: MockCall) => unknown;
-export type MockCall = { method: string; path: string; query: URLSearchParams; body: unknown };
+export type MockCall = {
+  method: string;
+  path: string;
+  query: URLSearchParams;
+  body: unknown;
+  language?: string;
+};
+
+const LANGUAGE_HEADER = "Accept-Language";
 
 const OK = 200;
 const NO_CONTENT = 204;
@@ -34,7 +42,8 @@ export function mockApi(routes: Record<string, MockHandler | unknown>) {
     const url = new URL(String(input), "http://localhost");
     const method = init?.method ?? "GET";
     const path = url.pathname.replace(/^\/api/, "");
-    const call = { method, path, query: url.searchParams, body: parseBody(init) };
+    const language = (init?.headers as Record<string, string> | undefined)?.[LANGUAGE_HEADER];
+    const call = { method, path, query: url.searchParams, body: parseBody(init), language };
     calls.push(call);
     const route = routes[`${method} ${path}`];
     if (route === undefined) {

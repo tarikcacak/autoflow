@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { useTranslation } from "react-i18next";
 import type {
   FieldErrors,
   FieldValues,
@@ -9,13 +10,14 @@ import type {
   UseFormWatch,
 } from "react-hook-form";
 import { useSettings } from "../lib/queries";
-import { CURRENCIES } from "../lib/money";
+import { formatNumber } from "../lib/format";
+import { CURRENCIES, rateToInput } from "../lib/money";
 import { Field } from "./Field";
 
 const CURRENCY_FIELD = "currency";
 const RATE_FIELD = "rate";
+const EXAMPLE_RATE = "0.92";
 
-/** Amount + currency, plus the USD rate when the currency is USD. BAM uses the fixed peg. */
 export function MoneyInput<T extends FieldValues>({
   label,
   amountName,
@@ -33,13 +35,13 @@ export function MoneyInput<T extends FieldValues>({
   hint?: string;
   setValue: UseFormSetValue<T>;
 }) {
+  const { t } = useTranslation();
   const currency = watch(CURRENCY_FIELD as Path<T>);
   const rate = watch(RATE_FIELD as Path<T>);
   const lastRate = useSettings().data?.last_usd_rate;
-  // The USD rate defaults to the last one used.
   useEffect(() => {
     if (currency === "USD" && !rate && lastRate)
-      setValue(RATE_FIELD as Path<T>, lastRate as PathValue<T, Path<T>>);
+      setValue(RATE_FIELD as Path<T>, rateToInput(lastRate) as PathValue<T, Path<T>>);
   }, [currency, rate, lastRate, setValue]);
   const err = (k: string) => errors[k]?.message as string | undefined;
   return (
@@ -51,13 +53,13 @@ export function MoneyInput<T extends FieldValues>({
               id={id}
               className="input mono"
               inputMode="decimal"
-              placeholder="0.00"
+              placeholder={formatNumber(0, 2)}
               aria-invalid={invalid}
               {...register(amountName)}
             />
           )}
         </Field>
-        <Field label="Currency">
+        <Field label={t("money.currency")}>
           {(id) => (
             <select id={id} className="input" {...register(CURRENCY_FIELD as Path<T>)}>
               {CURRENCIES.map((c) => (
@@ -71,16 +73,16 @@ export function MoneyInput<T extends FieldValues>({
       </div>
       {currency === "USD" && (
         <Field
-          label="USD to EUR rate"
+          label={t("money.usdRate")}
           error={err("rate")}
-          hint="1 USD in EUR on the day, for example 0.92. Saved with this amount."
+          hint={t("money.usdRateHint", { example: rateToInput(EXAMPLE_RATE) })}
         >
           {(id, invalid) => (
             <input
               id={id}
               className="input mono"
               inputMode="decimal"
-              placeholder="0.92"
+              placeholder={rateToInput(EXAMPLE_RATE)}
               aria-invalid={invalid}
               {...register(RATE_FIELD as Path<T>)}
             />
@@ -88,9 +90,7 @@ export function MoneyInput<T extends FieldValues>({
         </Field>
       )}
       {currency === "BAM" && (
-        <span className="hint text-[12px] text-muted">
-          BAM converts at the fixed rate of 1.95583 KM = €1.
-        </span>
+        <span className="hint text-[12px] text-muted">{t("money.bamHint")}</span>
       )}
     </div>
   );

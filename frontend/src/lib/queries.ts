@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useToast } from "../components/Toast";
+import { translate } from "../i18n";
 import { api, ApiError } from "./api";
 import type { Board, Car, Customer, Dashboard, Page, Settings, Supplier } from "./types";
 
@@ -49,7 +50,7 @@ export function useAction<TVars, TResult = unknown>(
     },
     onError: (e) => {
       if (opts.quiet422 && e instanceof ApiError && e.status === 422) return;
-      toast(e instanceof Error ? e.message : "Something went wrong. Try again.", "error");
+      toast(e instanceof Error ? e.message : translate("errors.genericRetry"), "error");
     },
   });
 }

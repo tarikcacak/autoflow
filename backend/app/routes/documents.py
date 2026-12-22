@@ -5,6 +5,7 @@ from fastapi.responses import FileResponse
 
 from app import files
 from app.errors import NotFound
+from app.i18n import t
 from app.routes.deps import Conn, Files, Now, Uploads
 
 router = APIRouter(tags=["documents"])
@@ -41,7 +42,7 @@ async def upload(
 def get_file(doc_id: int, conn: Conn, uploads: Uploads):
     path, d = files.file_path(conn, uploads, doc_id)
     if not path.exists():
-        raise NotFound("The file is missing from the uploads folder.")
+        raise NotFound(t("The file is missing from the uploads folder."))
     disposition = (
         "inline"
         if d["content_type"].startswith("image/") or d["content_type"] == "application/pdf"

@@ -7,8 +7,9 @@ from sqlalchemy.engine import Connection
 
 from app import db
 from app.errors import Invalid
+from app.i18n import stage_label, t
 from app.services.common import get_row, open_shipment, page, set_stage, sort_items
-from app.stages import SHIPMENT_STAGES, STAGE_LABEL, RuleError, check_shipment_move
+from app.stages import SHIPMENT_NOTE, SHIPMENT_STAGES, RuleError, check_shipment_move
 
 MODES = ("truck", "container")
 FIELDS = (
@@ -42,7 +43,7 @@ def shipment_out(s: dict, car_count: int) -> dict:
         "expected_arrival_on": _d(s["expected_arrival_on"]),
         "arrived_on": _d(s["arrived_on"]),
         "stage": s["stage"],
-        "stage_label": STAGE_LABEL[s["stage"]],
+        "stage_label": stage_label(s["stage"]),
         "open": s["stage"] != "arrived",
         "notes": s["notes"],
         "car_count": car_count,
@@ -119,7 +120,7 @@ def get_shipment(conn: Connection, shipment_id: int) -> dict:
         ).mappings()
     ]
     for c in cars:
-        c["stage_label"] = STAGE_LABEL[c["stage"]]
+        c["stage_label"] = stage_label(c["stage"])
     out = shipment_out(s, len(cars))
     out["cars"] = cars
     return out
@@ -134,17 +135,17 @@ def _validate(conn: Connection, data: dict, shipment_id: int | None) -> dict:
     if "reference" in values or shipment_id is None:
         ref = values.get("reference")
         if not ref:
-            errors["reference"] = "Enter a reference, for example TR-0142."
+            errors["reference"] = t("Enter a reference, for example TR-0142.")
         else:
             q = select(db.shipments.c.id).where(func.lower(db.shipments.c.reference) == ref.lower())
             if shipment_id:
                 q = q.where(db.shipments.c.id != shipment_id)
             if conn.execute(q).first():
-                errors["reference"] = "Another shipment already has this reference."
+                errors["reference"] = t("Another shipment already has this reference.")
     if ("mode" in values or shipment_id is None) and values.get("mode") not in MODES:
-        errors["mode"] = "Pick truck or container."
+        errors["mode"] = t("Pick truck or container.")
     if errors:
-        raise Invalid("Check the highlighted fields.", errors)
+        raise Invalid(t("Check the highlighted fields."), errors)
     return values
 
 
@@ -153,7 +154,7 @@ def create_shipment(conn: Connection, data: dict, now: datetime) -> dict:
     stage = data.get("stage") or "awaiting_pickup"
     if stage not in ("awaiting_pickup", "in_transit"):
         raise Invalid(
-            "Check the stage.", {"stage": "A new shipment is Awaiting pickup or In transit."}
+            t("Check the stage."), {"stage": t("A new shipment is Awaiting pickup or In transit.")}
         )
     sid = db.insert_row(conn, db.shipments, **values, stage=stage, created_at=now, updated_at=now)
     return get_shipment(conn, sid)
@@ -176,7 +177,10 @@ def delete_shipment(conn: Connection, shipment_id: int) -> None:
     if conn.execute(
         select(db.shipment_cars.c.id).where(db.shipment_cars.c.shipment_id == shipment_id)
     ).first():
-        raise RuleError(f"Shipment {s['reference']} still has cars. Remove them first.", "has_cars")
+        raise RuleError(
+            t("Shipment {reference} still has cars. Remove them first.", reference=s["reference"]),
+            "has_cars",
+        )
     conn.execute(
         db.stage_events.update()
         .where(db.stage_events.c.shipment_id == shipment_id)
@@ -190,23 +194,37 @@ def add_car(conn: Connection, shipment_id: int, car_id: int, now: datetime) -> d
     car = get_row(conn, db.cars, car_id, "Car")
     if s["stage"] == "arrived":
         raise RuleError(
-            f"Shipment {s['reference']} has arrived. Cars can't be added to it now.",
+            t(
+                "Shipment {reference} has arrived. Cars can't be added to it now.",
+                reference=s["reference"],
+            ),
             "shipment_arrived",
         )
     if car["status"] != "active":
-        raise RuleError("A dropped car can't be added to a shipment.", "dropped")
+        raise RuleError(t("A dropped car can't be added to a shipment."), "dropped")
     if car["stage"] != s["stage"]:
         raise RuleError(
-            f"The car is in {STAGE_LABEL[car['stage']]} but shipment {s['reference']} is {STAGE_LABEL[s['stage']]}. "
-            "Only cars in the same stage can be added.",
+            t(
+                "The car is in {car_stage} but shipment {reference} is {shipment_stage}. "
+                "Only cars in the same stage can be added.",
+                car_stage=stage_label(car["stage"]),
+                reference=s["reference"],
+                shipment_stage=stage_label(s["stage"]),
+            ),
             "stage_mismatch",
         )
     other = open_shipment(conn, car_id)
     if other:
         if other["id"] == shipment_id:
-            raise RuleError(f"The car is already in shipment {s['reference']}.", "already_in")
+            raise RuleError(
+                t("The car is already in shipment {reference}.", reference=s["reference"]),
+                "already_in",
+            )
         raise RuleError(
-            f"The car is already in shipment {other['reference']}. Remove it from there first.",
+            t(
+                "The car is already in shipment {reference}. Remove it from there first.",
+                reference=other["reference"],
+            ),
             "in_other",
         )
     conn.execute(
@@ -230,7 +248,9 @@ def remove_car(conn: Connection, shipment_id: int, car_id: int) -> dict:
         )
     )
     if res.rowcount == 0:
-        raise Invalid("That car is not in this shipment.", {"car_id": "Not in this shipment."})
+        raise Invalid(
+            t("That car is not in this shipment."), {"car_id": t("Not in this shipment.")}
+        )
     return get_shipment(conn, shipment_id)
 
 
@@ -250,7 +270,7 @@ def move_shipment(
     direction = check_shipment_move(
         s["stage"], to_stage, [c["stage"] for c in cars], s["reference"]
     )
-    text = f"Moved with shipment {s['reference']}"
+    text = SHIPMENT_NOTE.format(reference=s["reference"])
     if note and note.strip():
         text += f". {note.strip()}"
     for car in cars:

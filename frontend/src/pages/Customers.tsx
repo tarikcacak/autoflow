@@ -1,73 +1,82 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Icon } from "../components/Icon";
 import { PageHeader } from "../components/Layout";
 import { RecordForm, blankFrom, type FieldDef } from "../components/RecordForm";
 import { SimpleList } from "../components/SimpleList";
 import { Empty, ErrorBox, Loading } from "../components/States";
+import { translate } from "../i18n";
 import { api } from "../lib/api";
+import { formatDate } from "../lib/format";
 import { formatMoney } from "../lib/money";
 import { useAction } from "../lib/queries";
 import type { Customer, Lead } from "../lib/types";
-import { LeadDialog } from "./CarDetail";
+import { LeadDialog, leadStatusLabel } from "./CarDetail";
 
-const FIELDS: FieldDef[] = [
-  { name: "name", label: "Name", required: true },
-  { name: "city", label: "City" },
-  { name: "phone", label: "Phone", type: "tel" },
-  { name: "email", label: "Email", type: "email" },
-  { name: "notes", label: "Notes", type: "textarea" },
+const customerFields = (): FieldDef[] => [
+  { name: "name", label: translate("common.name"), required: true },
+  { name: "city", label: translate("common.city") },
+  { name: "phone", label: translate("common.phone"), type: "tel" },
+  { name: "email", label: translate("common.email"), type: "email" },
+  { name: "notes", label: translate("common.notes"), type: "textarea" },
 ];
 
 export function Customers() {
+  const { t } = useTranslation();
   const [adding, setAdding] = useState(false);
   const nav = useNavigate();
   const create = useAction((b: unknown) => api.post<Customer>("/customers", b), {
-    success: "Customer added.",
+    success: t("customers.added"),
     onSuccess: (c) => nav(`/customers/${c.id}`),
   });
   return (
     <>
       <PageHeader
-        title="Customers"
-        sub="People who reserve and buy cars"
+        title={t("customers.title")}
+        sub={t("customers.sub")}
         actions={
           <button className="btn ghost" onClick={() => setAdding(true)}>
             <Icon name="plus" />
-            Add customer
+            {t("customers.add")}
           </button>
         }
       />
       <SimpleList<Customer>
         path="/customers"
-        searchLabel="Name, phone or email"
-        empty="No customers yet."
+        searchLabel={t("customers.searchPlaceholder")}
+        empty={t("customers.empty")}
         defaultSort="name"
         href={(c) => `/customers/${c.id}`}
         columns={[
           {
             key: "name",
-            label: "Name",
+            label: t("common.name"),
             sort: "name",
             render: (c) => <span className="font-semibold text-strong">{c.name}</span>,
           },
-          { key: "city", label: "City", sort: "city", render: (c) => c.city ?? "—" },
+          { key: "city", label: t("common.city"), sort: "city", render: (c) => c.city ?? "—" },
           {
             key: "phone",
-            label: "Phone",
+            label: t("common.phone"),
             render: (c) => <span className="mono">{c.phone ?? "—"}</span>,
             phoneHidden: true,
           },
-          { key: "email", label: "Email", render: (c) => c.email ?? "—", phoneHidden: true },
+          {
+            key: "email",
+            label: t("common.email"),
+            render: (c) => c.email ?? "—",
+            phoneHidden: true,
+          },
         ]}
       />
       {adding && (
         <RecordForm
-          title="Add customer"
-          fields={FIELDS}
-          initial={blankFrom(FIELDS)}
-          submitLabel="Add customer"
+          title={t("customers.add")}
+          fields={customerFields()}
+          initial={blankFrom(customerFields())}
+          submitLabel={t("customers.add")}
           onSubmit={(v) => create.mutateAsync(v)}
           onClose={() => setAdding(false)}
         />
@@ -77,6 +86,7 @@ export function Customers() {
 }
 
 export function CustomerDetail() {
+  const { t } = useTranslation();
   const id = Number(useParams().id);
   const nav = useNavigate();
   const [editing, setEditing] = useState(false);
@@ -90,10 +100,10 @@ export function CustomerDetail() {
     queryFn: () => api.get<Customer>(`/customers/${id}`),
   });
   const save = useAction((b: unknown) => api.patch(`/customers/${id}`, b), {
-    success: "Customer saved.",
+    success: t("customers.saved"),
   });
   const del = useAction(() => api.del(`/customers/${id}`), {
-    success: "Customer deleted.",
+    success: t("customers.deleted"),
     onSuccess: () => nav("/customers"),
   });
   if (isLoading) return <Loading />;
@@ -102,18 +112,18 @@ export function CustomerDetail() {
     <>
       <PageHeader
         title={c.name}
-        sub={[c.city, c.phone, c.email].filter(Boolean).join(" · ") || "Customer"}
+        sub={[c.city, c.phone, c.email].filter(Boolean).join(" · ") || t("customers.fallbackSub")}
         actions={
           <>
             <button className="btn ghost" onClick={() => setEditing(true)}>
-              Edit
+              {t("common.edit")}
             </button>
             <button
               className="btn ghost"
               onClick={() => del.mutate(undefined)}
-              title="Only a customer with no leads or purchases can be deleted"
+              title={t("customers.deleteHint")}
             >
-              Delete
+              {t("common.delete")}
             </button>
           </>
         }
@@ -121,14 +131,14 @@ export function CustomerDetail() {
       <div className="grid gap-6 grid-cols-1 lg:grid-cols-2 items-start">
         <section className="panel">
           <h2 className="panel-title">
-            Leads{" "}
+            {t("customers.leads")}{" "}
             <button className="btn ghost small" onClick={() => setLead("new")}>
               <Icon name="plus" />
-              Add lead
+              {t("leads.add")}
             </button>
           </h2>
           {c.leads?.length === 0 ? (
-            <Empty>No leads yet.</Empty>
+            <Empty>{t("customers.noLeads")}</Empty>
           ) : (
             <ul className="flex flex-col gap-1">
               {c.leads?.map((l, i) => (
@@ -140,11 +150,13 @@ export function CustomerDetail() {
                     onClick={() => setLead(l)}
                   >
                     <span className="font-semibold text-strong">
-                      {l.car ? l.car.label : "No car picked yet"}
+                      {l.car ? l.car.label : t("customers.noCarPicked")}
                     </span>
-                    <span className="badge neutral">{l.status}</span>
+                    <span className="badge neutral">{leadStatusLabel(l.status)}</span>
                     <span className={`text-[12px] ${l.overdue ? "text-over" : "text-muted"}`}>
-                      {l.follow_up_on ? `Follow up ${l.follow_up_on}` : "No follow-up"}
+                      {l.follow_up_on
+                        ? t("sale.followUp", { date: formatDate(l.follow_up_on) })
+                        : t("customers.noFollowUp")}
                       {l.notes ? ` · ${l.notes}` : ""}
                     </span>
                   </button>
@@ -154,9 +166,9 @@ export function CustomerDetail() {
           )}
         </section>
         <section className="panel">
-          <h2 className="panel-title">Reservations and purchases</h2>
+          <h2 className="panel-title">{t("customers.purchases")}</h2>
           {c.purchases?.length === 0 ? (
-            <Empty>Nothing bought yet.</Empty>
+            <Empty>{t("customers.nothingBought")}</Empty>
           ) : (
             <table className="table">
               <tbody>
@@ -173,10 +185,10 @@ export function CustomerDetail() {
                     </td>
                     <td>
                       <span className={`badge ${p.status === "cancelled" ? "stuck" : "selling"}`}>
-                        {p.status}
+                        {t(`sale.statuses.${p.status}`)}
                       </span>
                     </td>
-                    <td className="mono">{p.sold_on ?? p.reserved_on ?? "—"}</td>
+                    <td className="mono">{formatDate(p.sold_on ?? p.reserved_on)}</td>
                     <td className="num">{formatMoney(p.sale_price)}</td>
                   </tr>
                 ))}
@@ -187,10 +199,10 @@ export function CustomerDetail() {
       </div>
       {editing && (
         <RecordForm
-          title="Edit customer"
-          fields={FIELDS}
-          initial={blankFrom(FIELDS, c)}
-          submitLabel="Save customer"
+          title={t("customers.edit")}
+          fields={customerFields()}
+          initial={blankFrom(customerFields(), c)}
+          submitLabel={t("customers.save")}
           onSubmit={(v) => save.mutateAsync(v)}
           onClose={() => setEditing(false)}
         />

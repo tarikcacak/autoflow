@@ -1,4 +1,4 @@
-/** The JSON API client. Errors arrive as { error: { code, message, fields? } }. */
+import { currentLanguage, translate } from "../i18n";
 
 export class ApiError extends Error {
   status: number;
@@ -33,7 +33,7 @@ async function request<T>(
   body?: unknown,
   params?: Params,
 ): Promise<T> {
-  const init: RequestInit = { method, headers: {} };
+  const init: RequestInit = { method, headers: { "Accept-Language": currentLanguage() } };
   if (body instanceof FormData) init.body = body;
   else if (body !== undefined) {
     init.body = JSON.stringify(body);
@@ -43,11 +43,7 @@ async function request<T>(
   try {
     res = await fetch(`/api${path}${buildQuery(params)}`, init);
   } catch {
-    throw new ApiError(
-      0,
-      "offline",
-      "Can't reach the AutoFlow server. Check that it is running, then try again.",
-    );
+    throw new ApiError(0, "offline", translate("errors.offline"));
   }
   if (res.status === 204) return undefined as T;
   const data = await res.json().catch(() => null);
@@ -56,7 +52,7 @@ async function request<T>(
     throw new ApiError(
       res.status,
       err?.code ?? "error",
-      err?.message ?? `The server answered ${res.status}.`,
+      err?.message ?? translate("errors.serverAnswered", { status: res.status }),
       err?.fields ?? {},
     );
   }

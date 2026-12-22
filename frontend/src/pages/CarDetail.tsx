@@ -3,6 +3,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
+import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { StageBadge, StuckBadge } from "../components/Badge";
 import { Dialog } from "../components/Dialog";
@@ -13,33 +14,34 @@ import { MoneyInput } from "../components/MoneyInput";
 import { useMoves } from "../components/MoveController";
 import { Empty, ErrorBox, Loading } from "../components/States";
 import { useToast } from "../components/Toast";
+import { translate } from "../i18n";
 import { api } from "../lib/api";
 import { applyServerErrors, moneyIn, todayISO } from "../lib/forms";
-import { centsToInput, formatMoney } from "../lib/money";
+import { formatDate, formatDateTime, formatDecimalText, formatNumber } from "../lib/format";
+import { centsToInput, formatMoney, rateToInput } from "../lib/money";
 import { useAction, useCar, useCustomerOptions, useSupplierOptions } from "../lib/queries";
 import { cardMoves, stageLabel } from "../lib/stages";
 import type { Car, Cost, Doc, Financials, Lead, Page, Sale, TimelineEvent } from "../lib/types";
 import { costSchema, vinField, yearField, type CostForm } from "../lib/validation";
 import { z } from "zod";
 
-const TABS = [
-  ["overview", "Overview"],
-  ["timeline", "Timeline"],
-  ["costs", "Costs and profit"],
-  ["documents", "Documents"],
-  ["sale", "Sale"],
-] as const;
+const TABS = ["overview", "timeline", "costs", "documents", "sale"] as const;
+const BYTES_PER_KB = 1024;
+const MAX_UPLOAD_MB = 20;
+const MAX_UPLOAD_BYTES = MAX_UPLOAD_MB * BYTES_PER_KB * BYTES_PER_KB;
+const FUELS = ["petrol", "diesel", "hybrid", "electric", "lpg", "other"] as const;
 
 export function CarDetail() {
+  const { t } = useTranslation();
   const id = Number(useParams().id);
   const { data: car, error, isLoading, refetch } = useCar(id);
   const [params, setParams] = useSearchParams();
-  const tab = (params.get("tab") ?? "overview") as (typeof TABS)[number][0];
+  const tab = (params.get("tab") ?? "overview") as (typeof TABS)[number];
   if (isLoading) return <Loading />;
   if (error || !car)
     return (
       <>
-        <PageHeader title="Car" />
+        <PageHeader title={t("car.title")} />
         <ErrorBox error={error} retry={refetch} />
       </>
     );
@@ -54,8 +56,8 @@ export function CarDetail() {
         sub={<CarSub car={car} />}
       />
       <CarActions car={car} />
-      <div className="tabs-row" role="tablist" aria-label="Car details">
-        {TABS.map(([key, label]) => (
+      <div className="tabs-row" role="tablist" aria-label={t("car.tabsAria")}>
+        {TABS.map((key) => (
           <button
             key={key}
             role="tab"
@@ -63,7 +65,7 @@ export function CarDetail() {
             className="tab-btn"
             onClick={() => setParams({ tab: key }, { replace: true })}
           >
-            {label}
+            {t(`car.tabs.${key}`)}
           </button>
         ))}
       </div>
@@ -77,6 +79,7 @@ export function CarDetail() {
 }
 
 function CarSub({ car }: { car: Car }) {
+  const { t } = useTranslation();
   const toast = useToast();
   return (
     <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -87,45 +90,47 @@ function CarSub({ car }: { car: Car }) {
           </span>
           <button
             className="link inline-flex"
-            aria-label="Copy VIN"
-            title="Copy VIN"
+            aria-label={t("car.copyVin")}
+            title={t("car.copyVin")}
             onClick={() =>
-              navigator.clipboard?.writeText(car.vin!).then(() => toast("VIN copied."))
+              navigator.clipboard?.writeText(car.vin!).then(() => toast(t("car.vinCopied")))
             }
           >
             <Icon name="copy" className="!w-[15px] !h-[15px]" />
           </button>
         </span>
       ) : (
-        <span>No VIN yet</span>
+        <span>{t("common.noVinYet")}</span>
       )}
       {car.status === "dropped" ? (
-        <span className="badge neutral">Dropped</span>
+        <span className="badge neutral">{t("common.dropped")}</span>
       ) : (
         <StageBadge stage={car.stage} />
       )}
       {car.status === "active" && (
         <span className={car.stuck ? "text-over font-medium" : ""}>
-          {car.days_in_stage} day{car.days_in_stage === 1 ? "" : "s"} in stage
-          {car.stage_limit !== null ? ` of ${car.stage_limit}` : ""}
+          {car.stage_limit !== null
+            ? t("car.daysInStageOfLimit", { count: car.days_in_stage, limit: car.stage_limit })
+            : t("car.daysInStage", { count: car.days_in_stage })}
         </span>
       )}
-      {car.stuck && <StuckBadge count={1} label={`+${car.over} d over`} />}
-      {car.is_sample && <span className="badge neutral">Sample data</span>}
+      {car.stuck && <StuckBadge count={1} label={t("car.overBadge", { count: car.over })} />}
+      {car.is_sample && <span className="badge neutral">{t("common.sampleData")}</span>}
     </span>
   );
 }
 
 function CarActions({ car }: { car: Car }) {
+  const { t } = useTranslation();
   const { move, cancel, drop, busy } = useMoves();
   const nav = useNavigate();
   const m = cardMoves(car);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const restore = useAction(() => api.post<Car>(`/cars/${car.id}/restore`), {
-    success: "Car restored to Sourcing.",
+    success: t("car.restored"),
   });
   const del = useAction(() => api.del(`/cars/${car.id}`), {
-    success: "Car deleted.",
+    success: t("car.deleted"),
     onSuccess: () => nav("/inventory"),
   });
   const canDelete = car.stage === "sourcing";
@@ -134,18 +139,20 @@ function CarActions({ car }: { car: Car }) {
       {m.locked && (
         <span className="badge info">
           <Icon name="lock" className="!w-[13px] !h-[13px]" />
-          In shipment {m.locked}. It moves with the shipment.
+          {t("car.inShipment", { reference: m.locked })}
         </span>
       )}
       {car.status === "dropped" && (
         <>
-          <span className="text-muted">Dropped: {car.dropped_reason}</span>
+          <span className="text-muted">
+            {t("car.droppedReason", { reason: car.dropped_reason })}
+          </span>
           <button
             className="btn primary"
             onClick={() => restore.mutate(undefined)}
             disabled={restore.isPending}
           >
-            Restore to Sourcing
+            {t("car.restore")}
           </button>
         </>
       )}
@@ -156,13 +163,13 @@ function CarActions({ car }: { car: Car }) {
           onClick={() => move(car, m.next!.stage)}
           data-testid="primary-move"
         >
-          Move to {m.next.label} <Icon name="arrow" />
+          {t("car.moveTo", { stage: m.next.label })} <Icon name="arrow" />
         </button>
       )}
       <Menu.Root>
-        <Menu.Trigger className="btn ghost" aria-label="More actions">
+        <Menu.Trigger className="btn ghost" aria-label={t("car.moreActions")}>
           <Icon name="more" />
-          More
+          {t("car.more")}
         </Menu.Trigger>
         <Menu.Portal>
           <Menu.Content className="menu" align="start" sideOffset={6}>
@@ -172,7 +179,9 @@ function CarActions({ car }: { car: Car }) {
               onSelect={() => m.back && move(car, m.back.stage)}
             >
               <Icon name="back" />
-              {m.back && !m.back.cancel ? `Move back to ${m.back.label}` : "Move back"}
+              {m.back && !m.back.cancel
+                ? t("car.moveBackTo", { stage: m.back.label })
+                : t("car.moveBack")}
             </Menu.Item>
             <Menu.Item
               className="menu-item"
@@ -180,12 +189,12 @@ function CarActions({ car }: { car: Car }) {
               onSelect={() => cancel(car)}
             >
               <Icon name="x" />
-              {car.stage === "sold" ? "Cancel sale" : "Cancel reservation"}
+              {car.stage === "sold" ? t("car.cancelSale") : t("car.cancelReservation")}
             </Menu.Item>
             {car.actions.restore ? (
               <Menu.Item className="menu-item" onSelect={() => restore.mutate(undefined)}>
                 <Icon name="arrow" />
-                Restore to Sourcing
+                {t("car.restore")}
               </Menu.Item>
             ) : (
               <Menu.Item
@@ -194,7 +203,7 @@ function CarActions({ car }: { car: Car }) {
                 onSelect={() => drop(car)}
               >
                 <Icon name="alert" />
-                Drop car
+                {t("car.dropCar")}
               </Menu.Item>
             )}
             <Menu.Item
@@ -203,7 +212,7 @@ function CarActions({ car }: { car: Car }) {
               onSelect={() => setConfirmDelete(true)}
             >
               <Icon name="trash" />
-              Delete car
+              {t("car.deleteCar")}
             </Menu.Item>
           </Menu.Content>
         </Menu.Portal>
@@ -211,12 +220,12 @@ function CarActions({ car }: { car: Car }) {
       <Dialog
         open={confirmDelete}
         onOpenChange={setConfirmDelete}
-        title="Delete this car?"
-        description="Only a car in Sourcing with no costs, documents or sale can be deleted. This can't be undone."
+        title={t("car.deleteTitle")}
+        description={t("car.deleteDescription")}
       >
         <div className="flex justify-end gap-2">
           <button className="btn ghost" onClick={() => setConfirmDelete(false)}>
-            Keep it
+            {t("common.keepIt")}
           </button>
           <button
             className="btn danger"
@@ -225,7 +234,7 @@ function CarActions({ car }: { car: Car }) {
               del.mutate(undefined);
             }}
           >
-            Delete car
+            {t("car.deleteCar")}
           </button>
         </div>
       </Dialog>
@@ -235,13 +244,13 @@ function CarActions({ car }: { car: Car }) {
 
 const overviewSchema = z.object({
   vin: vinField,
-  make: z.string().trim().min(1, "Enter the make."),
-  model: z.string().trim().min(1, "Enter the model."),
+  make: z.string().trim().min(1, "validation.make"),
+  model: z.string().trim().min(1, "validation.model"),
   year: yearField,
   mileage_km: z
     .string()
     .trim()
-    .refine((v) => v === "" || /^\d+$/.test(v), "Enter whole kilometres."),
+    .refine((v) => v === "" || /^\d+$/.test(v), "validation.wholeKm"),
   fuel: z.string(),
   color: z.string(),
   location: z.string(),
@@ -287,6 +296,7 @@ const overviewBody = (v: OverviewForm) => ({
 });
 
 function Overview({ car }: { car: Car }) {
+  const { t } = useTranslation();
   const suppliers = useSupplierOptions();
   const [formError, setFormError] = useState<string | null>(null);
   const values = overviewValues(car);
@@ -304,7 +314,7 @@ function Overview({ car }: { car: Car }) {
   });
   const save = useAction((body: unknown) => api.patch<Car>(`/cars/${car.id}`, body), {
     quiet422: true,
-    success: "Changes saved.",
+    success: t("overview.saved"),
   });
   const onSubmit = handleSubmit(async (v) => {
     setFormError(null);
@@ -318,9 +328,9 @@ function Overview({ car }: { car: Car }) {
   return (
     <div className="grid gap-6 grid-cols-1 lg:grid-cols-[2fr_1fr]">
       <form className="panel flex flex-col gap-4" onSubmit={onSubmit} noValidate>
-        <h2 className="panel-title">Details</h2>
+        <h2 className="panel-title">{t("overview.details")}</h2>
         <div className="grid gap-3 grid-cols-1 sm:grid-cols-2">
-          <Field label="VIN" error={e("vin")}>
+          <Field label={t("addCar.vin")} error={e("vin")}>
             {(id, inv) => (
               <input
                 id={id}
@@ -331,10 +341,10 @@ function Overview({ car }: { car: Car }) {
               />
             )}
           </Field>
-          <Field label="Supplier" error={e("supplier_id")}>
+          <Field label={t("addCar.supplier")} error={e("supplier_id")}>
             {(id) => (
               <select id={id} className="input" {...register("supplier_id")}>
-                <option value="">No supplier</option>
+                <option value="">{t("overview.noSupplier")}</option>
                 {suppliers.data?.map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.name}
@@ -343,17 +353,17 @@ function Overview({ car }: { car: Car }) {
               </select>
             )}
           </Field>
-          <Field label="Make" error={e("make")}>
+          <Field label={t("addCar.make")} error={e("make")}>
             {(id, inv) => (
               <input id={id} className="input" aria-invalid={inv} {...register("make")} />
             )}
           </Field>
-          <Field label="Model" error={e("model")}>
+          <Field label={t("addCar.model")} error={e("model")}>
             {(id, inv) => (
               <input id={id} className="input" aria-invalid={inv} {...register("model")} />
             )}
           </Field>
-          <Field label="Year" error={e("year")}>
+          <Field label={t("addCar.year")} error={e("year")}>
             {(id, inv) => (
               <input
                 id={id}
@@ -364,7 +374,7 @@ function Overview({ car }: { car: Car }) {
               />
             )}
           </Field>
-          <Field label="Mileage (km)" error={e("mileage_km")}>
+          <Field label={t("overview.mileage")} error={e("mileage_km")}>
             {(id, inv) => (
               <input
                 id={id}
@@ -375,41 +385,41 @@ function Overview({ car }: { car: Car }) {
               />
             )}
           </Field>
-          <Field label="Fuel">
+          <Field label={t("overview.fuel")}>
             {(id) => (
               <select id={id} className="input" {...register("fuel")}>
-                <option value="">Not set</option>
-                {["petrol", "diesel", "hybrid", "electric", "lpg", "other"].map((f) => (
+                <option value="">{t("common.notSet")}</option>
+                {FUELS.map((f) => (
                   <option key={f} value={f}>
-                    {f === "lpg" ? "LPG" : capitalize(f)}
+                    {t(`fuels.${f}`)}
                   </option>
                 ))}
               </select>
             )}
           </Field>
-          <Field label="Color">
+          <Field label={t("overview.color")}>
             {(id) => <input id={id} className="input" {...register("color")} />}
           </Field>
-          <Field label="Location" className="sm:col-span-2">
+          <Field label={t("common.location")} className="sm:col-span-2">
             {(id) => (
               <input
                 id={id}
                 className="input"
-                placeholder="Where the car is now"
+                placeholder={t("overview.locationPlaceholder")}
                 {...register("location")}
               />
             )}
           </Field>
         </div>
         <MoneyInput
-          label="Asking price"
+          label={t("overview.askingPrice")}
           amountName="asking"
           register={register}
           watch={watch}
           errors={errors}
           setValue={setValue}
         />
-        <Field label="Notes">
+        <Field label={t("common.notes")}>
           {(id) => <textarea id={id} className="input" rows={3} {...register("notes")} />}
         </Field>
         <FormError message={formError} />
@@ -420,18 +430,18 @@ function Overview({ car }: { car: Car }) {
             disabled={!isDirty}
             onClick={() => reset(values)}
           >
-            Undo changes
+            {t("overview.undo")}
           </button>
           <button type="submit" className="btn primary" disabled={!isDirty || isSubmitting}>
-            Save changes
+            {t("overview.save")}
           </button>
         </div>
       </form>
       <div className="flex flex-col gap-6">
         <section className="panel">
-          <h2 className="panel-title">Links</h2>
+          <h2 className="panel-title">{t("overview.links")}</h2>
           <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
-            <dt className="text-muted">Supplier</dt>
+            <dt className="text-muted">{t("addCar.supplier")}</dt>
             <dd>
               {car.supplier_id ? (
                 <Link className="ink-link" to={`/suppliers/${car.supplier_id}`}>
@@ -441,7 +451,7 @@ function Overview({ car }: { car: Car }) {
                 "—"
               )}
             </dd>
-            <dt className="text-muted">Shipment</dt>
+            <dt className="text-muted">{t("overview.shipment")}</dt>
             <dd className="flex flex-col gap-1">
               {car.shipments?.length
                 ? car.shipments.map((s) => (
@@ -452,7 +462,7 @@ function Overview({ car }: { car: Car }) {
                   ))
                 : "—"}
             </dd>
-            <dt className="text-muted">Landed cost</dt>
+            <dt className="text-muted">{t("overview.landedCost")}</dt>
             <dd className="mono">{formatMoney(car.landed_cost)}</dd>
           </dl>
         </section>
@@ -462,22 +472,17 @@ function Overview({ car }: { car: Car }) {
 }
 
 function Timeline({ carId }: { carId: number }) {
+  const { t } = useTranslation();
   const { data, error, isLoading } = useQuery({
     queryKey: ["timeline", carId],
     queryFn: () => api.get<TimelineEvent[]>(`/cars/${carId}/timeline`),
   });
   if (isLoading) return <Loading />;
   if (error) return <ErrorBox error={error} />;
-  const kindLabel = {
-    move: "Moved",
-    cancel: "Cancelled",
-    drop: "Dropped",
-    restore: "Restored",
-  } as const;
   return (
     <section className="panel" data-testid="timeline">
       <h2 className="panel-title">
-        Timeline <small>{data!.length} events</small>
+        {t("timeline.title")} <small>{t("timeline.events", { count: data!.length })}</small>
       </h2>
       <ol className="flex flex-col">
         {data!.map((ev, i) => (
@@ -498,23 +503,18 @@ function Timeline({ carId }: { carId: number }) {
             </div>
             <div className="pb-5">
               <div className="flex flex-wrap gap-2 items-center">
-                <b className="text-strong">{kindLabel[ev.kind]}</b>
+                <b className="text-strong">{t(`timeline.kinds.${ev.kind}`)}</b>
                 {ev.from_stage && <StageBadge stage={ev.from_stage} short />}
                 {ev.from_stage && ev.to_stage && (
                   <Icon name="arrow" className="!w-[14px] !h-[14px] text-muted" />
                 )}
                 {ev.to_stage && <StageBadge stage={ev.to_stage} short />}
-                <span className="text-muted text-[12px] mono">
-                  {new Date(ev.at).toLocaleString("en-GB", {
-                    dateStyle: "medium",
-                    timeStyle: "short",
-                  })}
-                </span>
+                <span className="text-muted text-[12px] mono">{formatDateTime(ev.at)}</span>
               </div>
               {ev.note && <p className="mt-1">{ev.note}</p>}
               {ev.shipment && (
                 <Link className="ink-link text-[12px]" to={`/shipments/${ev.shipment.id}`}>
-                  Shipment {ev.shipment.reference}
+                  {t("timeline.shipment", { reference: ev.shipment.reference })}
                 </Link>
               )}
             </div>
@@ -525,16 +525,11 @@ function Timeline({ carId }: { carId: number }) {
   );
 }
 
-const CATEGORY_LABEL: Record<string, string> = {
-  purchase: "Purchase",
-  transport: "Transport",
-  customs_duty: "Customs duty",
-  vat: "VAT",
-  repair: "Repair",
-  other: "Other",
-};
+const CATEGORIES = ["purchase", "transport", "customs_duty", "vat", "repair", "other"] as const;
+const categoryLabel = (key: string) => translate(`categories.${key}`);
 
 function Costs({ car }: { car: Car }) {
+  const { t } = useTranslation();
   const costs = useQuery({
     queryKey: ["costs", car.id],
     queryFn: () => api.get<Cost[]>(`/cars/${car.id}/costs`),
@@ -543,29 +538,29 @@ function Costs({ car }: { car: Car }) {
     queryKey: ["financials", car.id],
     queryFn: () => api.get<Financials>(`/cars/${car.id}/financials`),
   });
-  const remove = useAction((id: number) => api.del(`/costs/${id}`), { success: "Cost removed." });
+  const remove = useAction((id: number) => api.del(`/costs/${id}`), {
+    success: t("costs.removed"),
+  });
   const f = fin.data;
   return (
     <div className="grid gap-6 grid-cols-1 lg:grid-cols-[2fr_1fr] items-start">
       <div className="flex flex-col gap-6">
         <section className="panel">
           <h2 className="panel-title">
-            Cost lines <small>Each line keeps its own currency and rate</small>
+            {t("costs.lines")} <small>{t("costs.linesHint")}</small>
           </h2>
           {costs.error && <ErrorBox error={costs.error} />}
-          {costs.data && costs.data.length === 0 && (
-            <Empty>No costs yet. Add the purchase price first.</Empty>
-          )}
+          {costs.data && costs.data.length === 0 && <Empty>{t("costs.none")}</Empty>}
           {costs.data && costs.data.length > 0 && (
             <div className="overflow-x-auto">
               <table className="table" data-testid="costs-table">
                 <thead>
                   <tr>
-                    <th>Category</th>
-                    <th>Description</th>
-                    <th>Date</th>
-                    <th className="text-right">Amount</th>
-                    <th className="text-right">In EUR</th>
+                    <th>{t("costs.category")}</th>
+                    <th>{t("costs.description")}</th>
+                    <th>{t("costs.date")}</th>
+                    <th className="text-right">{t("costs.amount")}</th>
+                    <th className="text-right">{t("costs.inEur")}</th>
                     <th />
                   </tr>
                 </thead>
@@ -573,19 +568,21 @@ function Costs({ car }: { car: Car }) {
                   {costs.data.map((c) => (
                     <tr key={c.id}>
                       <td>
-                        {CATEGORY_LABEL[c.category]}
+                        {categoryLabel(c.category)}
                         {c.category === "vat" && (
                           <span className="badge neutral ml-2">
-                            {c.vat_reclaimable ? "Reclaimable" : "Not reclaimable"}
+                            {c.vat_reclaimable ? t("costs.reclaimable") : t("costs.notReclaimable")}
                           </span>
                         )}
                       </td>
                       <td>{c.description ?? "—"}</td>
-                      <td className="mono">{c.incurred_on ?? "—"}</td>
+                      <td className="mono">{formatDate(c.incurred_on)}</td>
                       <td className="num">
                         {formatMoney(c.amount)}
                         {c.amount.currency === "USD" && (
-                          <div className="text-[11px] text-muted">at {c.rate_to_eur}</div>
+                          <div className="text-[11px] text-muted">
+                            {t("costs.atRate", { rate: rateToInput(c.rate_to_eur) })}
+                          </div>
                         )}
                       </td>
                       <td
@@ -595,18 +592,16 @@ function Costs({ car }: { car: Car }) {
                             ? { textDecoration: "line-through", color: "var(--muted)" }
                             : undefined
                         }
-                        title={
-                          !c.counts_in_landed_cost
-                            ? "Reclaimable VAT is left out of the landed cost"
-                            : undefined
-                        }
+                        title={!c.counts_in_landed_cost ? t("costs.leftOut") : undefined}
                       >
                         {formatMoney(c.eur)}
                       </td>
                       <td className="text-right">
                         <button
                           className="link"
-                          aria-label={`Remove ${CATEGORY_LABEL[c.category]} cost`}
+                          aria-label={t("costs.removeCost", {
+                            category: categoryLabel(c.category),
+                          })}
                           onClick={() => remove.mutate(c.id)}
                         >
                           <Icon name="trash" className="!w-[15px] !h-[15px]" />
@@ -623,7 +618,7 @@ function Costs({ car }: { car: Car }) {
       </div>
       <section className="panel" data-testid="financials">
         <h2 className="panel-title">
-          Summary <small>EUR</small>
+          {t("costs.summary")} <small>EUR</small>
         </h2>
         {f && (
           <dl className="grid grid-cols-[1fr_auto] gap-y-2 gap-x-4">
@@ -631,11 +626,11 @@ function Costs({ car }: { car: Car }) {
               .filter(([, v]) => v.cents !== 0)
               .map(([k, v]) => (
                 <div key={k} className="contents text-muted">
-                  <dt>{CATEGORY_LABEL[k]}</dt>
+                  <dt>{categoryLabel(k)}</dt>
                   <dd className="mono text-right">{formatMoney(v)}</dd>
                 </div>
               ))}
-            <dt className="font-semibold text-strong pt-2">Landed cost</dt>
+            <dt className="font-semibold text-strong pt-2">{t("costs.landedCost")}</dt>
             <dd
               className="mono text-right font-semibold text-strong pt-2"
               data-testid="landed-cost"
@@ -644,7 +639,7 @@ function Costs({ car }: { car: Car }) {
             </dd>
             {f.reclaimable_vat.cents > 0 && (
               <>
-                <dt className="text-muted text-[12px]">Reclaimable VAT, not counted</dt>
+                <dt className="text-muted text-[12px]">{t("costs.reclaimableNotCounted")}</dt>
                 <dd className="mono text-right text-muted text-[12px]">
                   {formatMoney(f.reclaimable_vat)}
                 </dd>
@@ -652,13 +647,13 @@ function Costs({ car }: { car: Car }) {
             )}
             {f.net_sale ? (
               <>
-                <dt className="text-muted pt-3">Sale price</dt>
+                <dt className="text-muted pt-3">{t("costs.salePrice")}</dt>
                 <dd className="mono text-right pt-3">{formatMoney(f.sale_price)}</dd>
-                <dt className="text-muted">Sale VAT</dt>
+                <dt className="text-muted">{t("costs.saleVat")}</dt>
                 <dd className="mono text-right">{formatMoney(f.sale_vat)}</dd>
-                <dt className="text-muted">Net sale</dt>
+                <dt className="text-muted">{t("costs.netSale")}</dt>
                 <dd className="mono text-right">{formatMoney(f.net_sale)}</dd>
-                <dt className="font-semibold text-strong pt-2">Profit</dt>
+                <dt className="font-semibold text-strong pt-2">{t("costs.profit")}</dt>
                 <dd
                   className="mono text-right font-semibold pt-2 text-[18px]"
                   data-testid="profit"
@@ -666,13 +661,11 @@ function Costs({ car }: { car: Car }) {
                 >
                   {formatMoney(f.profit)}
                 </dd>
-                <dt className="text-muted">Margin</dt>
-                <dd className="mono text-right">{f.margin}%</dd>
+                <dt className="text-muted">{t("costs.margin")}</dt>
+                <dd className="mono text-right">{formatDecimalText(f.margin)}%</dd>
               </>
             ) : (
-              <p className="col-span-2 text-muted text-[13px] pt-3">
-                Profit and margin appear once the car is sold.
-              </p>
+              <p className="col-span-2 text-muted text-[13px] pt-3">{t("costs.profitLater")}</p>
             )}
           </dl>
         )}
@@ -682,6 +675,7 @@ function Costs({ car }: { car: Car }) {
 }
 
 function AddCostForm({ carId }: { carId: number }) {
+  const { t } = useTranslation();
   const [formError, setFormError] = useState<string | null>(null);
   const blank: CostForm = {
     category: "transport",
@@ -707,7 +701,7 @@ function AddCostForm({ carId }: { carId: number }) {
   });
   const save = useAction((body: unknown) => api.post<Cost>(`/cars/${carId}/costs`, body), {
     quiet422: true,
-    success: "Cost added.",
+    success: t("costs.added"),
   });
   const category = useWatch({ control, name: "category" });
   const onSubmit = handleSubmit(async (v) => {
@@ -732,32 +726,32 @@ function AddCostForm({ carId }: { carId: number }) {
       noValidate
       data-testid="add-cost"
     >
-      <h2 className="panel-title">Add cost</h2>
+      <h2 className="panel-title">{t("costs.addTitle")}</h2>
       <div className="grid gap-3 grid-cols-1 sm:grid-cols-3">
-        <Field label="Category" error={errors.category?.message}>
+        <Field label={t("costs.category")} error={errors.category?.message}>
           {(id) => (
             <select id={id} className="input" {...register("category")}>
-              {Object.entries(CATEGORY_LABEL).map(([k, l]) => (
+              {CATEGORIES.map((k) => (
                 <option key={k} value={k}>
-                  {l}
+                  {categoryLabel(k)}
                 </option>
               ))}
             </select>
           )}
         </Field>
-        <Field label="Description" className="sm:col-span-2">
+        <Field label={t("costs.description")} className="sm:col-span-2">
           {(id) => (
             <input
               id={id}
               className="input"
               {...register("description")}
-              placeholder="Truck to Sarajevo"
+              placeholder={t("costs.descriptionPlaceholder")}
             />
           )}
         </Field>
       </div>
       <MoneyInput
-        label="Amount"
+        label={t("costs.amount")}
         amountName="amount"
         register={register}
         watch={watch}
@@ -765,20 +759,20 @@ function AddCostForm({ carId }: { carId: number }) {
         setValue={setValue}
       />
       <div className="grid gap-3 grid-cols-1 sm:grid-cols-2">
-        <Field label="Date">
+        <Field label={t("costs.date")}>
           {(id) => <input id={id} type="date" className="input" {...register("incurred_on")} />}
         </Field>
         {category === "vat" && (
           <Field
-            label="Can this VAT be reclaimed?"
+            label={t("costs.reclaimQuestion")}
             error={errors.vat_reclaimable?.message}
-            hint="Reclaimable VAT is left out of the landed cost."
+            hint={t("costs.reclaimHint")}
           >
             {(id, inv) => (
               <select id={id} className="input" aria-invalid={inv} {...register("vat_reclaimable")}>
-                <option value="">Pick one</option>
-                <option value="yes">Yes, reclaimable</option>
-                <option value="no">No, it is a cost</option>
+                <option value="">{t("costs.pickOne")}</option>
+                <option value="yes">{t("costs.reclaimYes")}</option>
+                <option value="no">{t("costs.reclaimNo")}</option>
               </select>
             )}
           </Field>
@@ -788,7 +782,7 @@ function AddCostForm({ carId }: { carId: number }) {
       <div className="flex justify-end">
         <button type="submit" className="btn primary" disabled={isSubmitting}>
           <Icon name="plus" />
-          Add cost
+          {t("costs.addTitle")}
         </button>
       </div>
     </form>
@@ -796,6 +790,7 @@ function AddCostForm({ carId }: { carId: number }) {
 }
 
 function Documents({ carId }: { carId: number }) {
+  const { t } = useTranslation();
   const docs = useQuery({
     queryKey: ["documents", carId],
     queryFn: () => api.get<Doc[]>(`/cars/${carId}/documents`),
@@ -804,16 +799,16 @@ function Documents({ carId }: { carId: number }) {
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
   const upload = useAction((file: File) => api.upload<Doc>(`/cars/${carId}/documents`, file), {
-    success: (d) => `${d.original_name} uploaded.`,
+    success: (d) => t("documents.uploaded", { name: d.original_name }),
   });
   const remove = useAction((id: number) => api.del(`/documents/${id}`), {
-    success: "File removed.",
+    success: t("documents.removed"),
   });
   const send = (files: FileList | null) => {
     if (!files) return;
     for (const f of Array.from(files)) {
-      if (f.size > 20 * 1024 * 1024) {
-        toast(`${f.name} is over 20 MB.`, "error");
+      if (f.size > MAX_UPLOAD_BYTES) {
+        toast(t("documents.tooLarge", { name: f.name }), "error");
         continue;
       }
       upload.mutate(f);
@@ -838,9 +833,9 @@ function Documents({ carId }: { carId: number }) {
         }}
       >
         <Icon name="upload" className="!w-7 !h-7 text-muted" />
-        <p className="text-muted">Drag photos or documents here, or</p>
+        <p className="text-muted">{t("documents.drag")}</p>
         <button className="btn ghost" onClick={() => input.current?.click()}>
-          Choose files
+          {t("documents.choose")}
         </button>
         <input
           ref={input}
@@ -854,14 +849,14 @@ function Documents({ carId }: { carId: number }) {
           }}
           data-testid="file-input"
         />
-        <p className="text-[12px] text-muted">Images, PDFs and office documents up to 20 MB.</p>
+        <p className="text-[12px] text-muted">{t("documents.types")}</p>
       </section>
       <section className="panel">
         <h2 className="panel-title">
-          Photos <small>{photos.length}</small>
+          {t("documents.photos")} <small>{photos.length}</small>
         </h2>
         {photos.length === 0 ? (
-          <Empty>No photos yet.</Empty>
+          <Empty>{t("documents.noPhotos")}</Empty>
         ) : (
           <div className="grid gap-3 grid-cols-2 sm:grid-cols-3 lg:grid-cols-4">
             {photos.map((p) => (
@@ -878,7 +873,7 @@ function Documents({ carId }: { carId: number }) {
                 </figcaption>
                 <button
                   className="btn danger small absolute top-2 right-2 opacity-0 group-hover:opacity-100 focus:opacity-100"
-                  aria-label={`Remove ${p.original_name}`}
+                  aria-label={t("documents.remove", { name: p.original_name })}
                   onClick={() => remove.mutate(p.id)}
                 >
                   <Icon name="trash" />
@@ -890,10 +885,10 @@ function Documents({ carId }: { carId: number }) {
       </section>
       <section className="panel">
         <h2 className="panel-title">
-          Documents <small>{files.length}</small>
+          {t("documents.documents")} <small>{files.length}</small>
         </h2>
         {files.length === 0 ? (
-          <Empty>No documents yet.</Empty>
+          <Empty>{t("documents.noDocuments")}</Empty>
         ) : (
           <ul className="flex flex-col gap-1">
             {files.map((d, i) => (
@@ -912,11 +907,11 @@ function Documents({ carId }: { carId: number }) {
                   {d.original_name}
                 </a>
                 <span className="mono text-[12px] text-muted">
-                  {(d.size_bytes / 1024).toFixed(0)} KB
+                  {t("documents.size", { size: formatNumber(d.size_bytes / BYTES_PER_KB) })}
                 </span>
                 <button
                   className="link"
-                  aria-label={`Remove ${d.original_name}`}
+                  aria-label={t("documents.remove", { name: d.original_name })}
                   onClick={() => remove.mutate(d.id)}
                 >
                   <Icon name="trash" className="!w-[15px] !h-[15px]" />
@@ -931,6 +926,7 @@ function Documents({ carId }: { carId: number }) {
 }
 
 function SaleTab({ car }: { car: Car }) {
+  const { t } = useTranslation();
   const sales = useQuery({
     queryKey: ["sales", car.id],
     queryFn: () => api.get<Sale[]>(`/cars/${car.id}/sales`),
@@ -944,13 +940,13 @@ function SaleTab({ car }: { car: Car }) {
   return (
     <div className="grid gap-6 grid-cols-1 lg:grid-cols-[2fr_1fr] items-start">
       <section className="panel" data-testid="sales">
-        <h2 className="panel-title">Reservation and sale</h2>
+        <h2 className="panel-title">{t("sale.title")}</h2>
         {sales.data?.length === 0 && (
           <div className="flex flex-col items-center gap-3">
-            <Empty>No reservation yet.</Empty>
+            <Empty>{t("sale.none")}</Empty>
             {car.stage === "listed" && car.status === "active" && (
               <button className="btn primary" onClick={() => move(car, "reserved")}>
-                Reserve this car
+                {t("sale.reserve")}
               </button>
             )}
           </div>
@@ -965,11 +961,7 @@ function SaleTab({ car }: { car: Car }) {
             >
               <div className="flex items-center gap-2 mb-3">
                 <span className={`badge ${s.status === "cancelled" ? "stuck" : "selling"}`}>
-                  {s.status === "reserved"
-                    ? "Reserved"
-                    : s.status === "sold"
-                      ? "Sold"
-                      : "Cancelled"}
+                  {t(`sale.statuses.${s.status}`)}
                 </span>
                 {s.customer && (
                   <Link className="ink-link" to={`/customers/${s.customer.id}`}>
@@ -978,50 +970,54 @@ function SaleTab({ car }: { car: Car }) {
                 )}
               </div>
               <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1">
-                <dt className="text-muted">Deposit</dt>
+                <dt className="text-muted">{t("sale.deposit")}</dt>
                 <dd className="mono">{formatMoney(s.deposit)}</dd>
-                <dt className="text-muted">Reserved on</dt>
-                <dd className="mono">{s.reserved_on ?? "—"}</dd>
+                <dt className="text-muted">{t("sale.reservedOn")}</dt>
+                <dd className="mono">{formatDate(s.reserved_on)}</dd>
                 {s.sale_price && (
                   <>
-                    <dt className="text-muted">Sale price</dt>
+                    <dt className="text-muted">{t("sale.salePrice")}</dt>
                     <dd className="mono">
                       {formatMoney(s.sale_price)}{" "}
-                      <span className="text-muted">incl. {formatMoney(s.sale_vat)} VAT</span>
+                      <span className="text-muted">
+                        {t("sale.inclVat", { vat: formatMoney(s.sale_vat) })}
+                      </span>
                     </dd>
                   </>
                 )}
                 {s.net_sale && (
                   <>
-                    <dt className="text-muted">Net sale (EUR)</dt>
+                    <dt className="text-muted">{t("sale.netSale")}</dt>
                     <dd className="mono">{formatMoney(s.net_sale)}</dd>
                   </>
                 )}
                 {s.sold_on && (
                   <>
-                    <dt className="text-muted">Sold on</dt>
-                    <dd className="mono">{s.sold_on}</dd>
+                    <dt className="text-muted">{t("sale.soldOn")}</dt>
+                    <dd className="mono">{formatDate(s.sold_on)}</dd>
                   </>
                 )}
                 {s.delivered_on && (
                   <>
-                    <dt className="text-muted">Delivered on</dt>
-                    <dd className="mono">{s.delivered_on}</dd>
+                    <dt className="text-muted">{t("sale.deliveredOn")}</dt>
+                    <dd className="mono">{formatDate(s.delivered_on)}</dd>
                   </>
                 )}
                 {s.status === "cancelled" && (
                   <>
-                    <dt className="text-muted">Cancelled on</dt>
-                    <dd className="mono">{s.cancelled_on}</dd>
-                    <dt className="text-muted">Deposit</dt>
+                    <dt className="text-muted">{t("sale.cancelledOn")}</dt>
+                    <dd className="mono">{formatDate(s.cancelled_on)}</dd>
+                    <dt className="text-muted">{t("sale.deposit")}</dt>
                     <dd className="font-semibold" data-testid="deposit-outcome">
-                      {s.deposit_outcome === "kept" ? "Kept" : "Refunded"}
+                      {s.deposit_outcome === "kept"
+                        ? t("sale.outcomes.kept")
+                        : t("sale.outcomes.refunded")}
                     </dd>
                   </>
                 )}
                 {s.notes && (
                   <>
-                    <dt className="text-muted">Notes</dt>
+                    <dt className="text-muted">{t("common.notes")}</dt>
                     <dd>{s.notes}</dd>
                   </>
                 )}
@@ -1032,14 +1028,14 @@ function SaleTab({ car }: { car: Car }) {
       </section>
       <section className="panel">
         <h2 className="panel-title">
-          Interested customers{" "}
+          {t("sale.interested")}{" "}
           <button className="btn ghost small" onClick={() => setAddLead(true)}>
             <Icon name="plus" />
-            Add lead
+            {t("sale.addLead")}
           </button>
         </h2>
         {leads.data?.items.length === 0 && (
-          <p className="text-muted text-[13px]">No leads for this car yet.</p>
+          <p className="text-muted text-[13px]">{t("sale.noLeads")}</p>
         )}
         <ul className="flex flex-col gap-2">
           {leads.data?.items.map((l) => (
@@ -1048,10 +1044,12 @@ function SaleTab({ car }: { car: Car }) {
                 <Link className="ink-link" to={`/customers/${l.customer.id}`}>
                   {l.customer.name}
                 </Link>
-                <span className="badge neutral">{l.status}</span>
+                <span className="badge neutral">{leadStatusLabel(l.status)}</span>
               </span>
               <span className={`text-[12px] ${l.overdue ? "text-over" : "text-muted"}`}>
-                {l.follow_up_on ? `Follow up ${l.follow_up_on}` : "No follow-up set"}
+                {l.follow_up_on
+                  ? t("sale.followUp", { date: formatDate(l.follow_up_on) })
+                  : t("sale.noFollowUp")}
                 {l.notes ? ` · ${l.notes}` : ""}
               </span>
             </li>
@@ -1063,7 +1061,8 @@ function SaleTab({ car }: { car: Car }) {
   );
 }
 
-const LEAD_STATUSES = ["new", "contacted", "viewing", "negotiating", "won", "lost"];
+export const LEAD_STATUSES = ["new", "contacted", "viewing", "negotiating", "won", "lost"];
+export const leadStatusLabel = (status: string) => translate(`leadStatuses.${status}`);
 const VIN_TAIL_LENGTH = 6;
 
 type LeadValues = {
@@ -1074,8 +1073,8 @@ type LeadValues = {
   notes: string;
 };
 
-const capitalize = (s: string) => s[0].toUpperCase() + s.slice(1);
-const vinTail = (vin: string | null) => (vin ? `…${vin.slice(-VIN_TAIL_LENGTH)}` : "no VIN");
+const vinTail = (vin: string | null) =>
+  vin ? `…${vin.slice(-VIN_TAIL_LENGTH)}` : translate("leads.noVin");
 
 const initialLeadValues = (lead?: Lead, carId?: number, customerId?: number): LeadValues => ({
   customer_id: String(lead?.customer.id ?? customerId ?? ""),
@@ -1107,6 +1106,7 @@ export function LeadDialog({
   lead?: Lead;
   onClose: () => void;
 }) {
+  const { t } = useTranslation();
   const customers = useCustomerOptions();
   const cars = useQuery({
     queryKey: ["cars", "lead-options"],
@@ -1118,12 +1118,12 @@ export function LeadDialog({
     (body: unknown) => (lead ? api.patch(`/leads/${lead.id}`, body) : api.post("/leads", body)),
     {
       quiet422: true,
-      success: lead ? "Lead saved." : "Lead added.",
+      success: lead ? t("leads.saved") : t("leads.added"),
     },
   );
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!v.customer_id) return setErr({ customer_id: "Pick a customer." });
+    if (!v.customer_id) return setErr({ customer_id: "validation.customer" });
     try {
       await save.mutateAsync(leadBody(v));
       onClose();
@@ -1132,9 +1132,13 @@ export function LeadDialog({
     }
   };
   return (
-    <Dialog open onOpenChange={(o) => !o && onClose()} title={lead ? "Edit lead" : "Add lead"}>
+    <Dialog
+      open
+      onOpenChange={(o) => !o && onClose()}
+      title={lead ? t("leads.edit") : t("leads.add")}
+    >
       <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
-        <Field label="Customer" error={err.customer_id}>
+        <Field label={t("common.customer")} error={err.customer_id}>
           {(id, inv) => (
             <select
               id={id}
@@ -1143,7 +1147,7 @@ export function LeadDialog({
               value={v.customer_id}
               onChange={(e) => setV({ ...v, customer_id: e.target.value })}
             >
-              <option value="">Pick a customer</option>
+              <option value="">{t("common.pickCustomer")}</option>
               {customers.data?.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
@@ -1152,7 +1156,7 @@ export function LeadDialog({
             </select>
           )}
         </Field>
-        <Field label="Car" error={err.car_id}>
+        <Field label={t("common.car")} error={err.car_id}>
           {(id) => (
             <select
               id={id}
@@ -1160,7 +1164,7 @@ export function LeadDialog({
               value={v.car_id}
               onChange={(e) => setV({ ...v, car_id: e.target.value })}
             >
-              <option value="">No car yet</option>
+              <option value="">{t("leads.noCar")}</option>
               {cars.data?.items.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.make} {c.model} {c.year} · {vinTail(c.vin)}
@@ -1170,7 +1174,7 @@ export function LeadDialog({
           )}
         </Field>
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Status">
+          <Field label={t("common.status")}>
             {(id) => (
               <select
                 id={id}
@@ -1180,13 +1184,13 @@ export function LeadDialog({
               >
                 {LEAD_STATUSES.map((s) => (
                   <option key={s} value={s}>
-                    {capitalize(s)}
+                    {leadStatusLabel(s)}
                   </option>
                 ))}
               </select>
             )}
           </Field>
-          <Field label="Follow up on">
+          <Field label={t("leads.followUpOn")}>
             {(id) => (
               <input
                 id={id}
@@ -1198,7 +1202,7 @@ export function LeadDialog({
             )}
           </Field>
         </div>
-        <Field label="Notes">
+        <Field label={t("common.notes")}>
           {(id) => (
             <textarea
               id={id}
@@ -1212,10 +1216,10 @@ export function LeadDialog({
         <FormError message={leadFormError(err)} />
         <div className="flex justify-end gap-2">
           <button type="button" className="btn ghost" onClick={onClose}>
-            Cancel
+            {t("common.cancel")}
           </button>
           <button type="submit" className="btn primary" disabled={save.isPending}>
-            {lead ? "Save lead" : "Add lead"}
+            {lead ? t("leads.save") : t("leads.add")}
           </button>
         </div>
       </form>

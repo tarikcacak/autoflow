@@ -1,6 +1,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
+import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { api } from "../lib/api";
 import { applyServerErrors, moneyIn } from "../lib/forms";
@@ -11,7 +12,6 @@ import { Dialog } from "./Dialog";
 import { Field, FormError } from "./Field";
 import { MoneyInput } from "./MoneyInput";
 
-/** The 2-minute form: make, model, year, supplier, VIN and an optional purchase cost. */
 export function AddCarDialog({
   open,
   onOpenChange,
@@ -19,6 +19,7 @@ export function AddCarDialog({
   open: boolean;
   onOpenChange: (o: boolean) => void;
 }) {
+  const { t } = useTranslation();
   const nav = useNavigate();
   const suppliers = useSupplierOptions();
   const [formError, setFormError] = useState<string | null>(null);
@@ -47,7 +48,7 @@ export function AddCarDialog({
   });
   const save = useAction((body: unknown) => api.post<Car>("/cars", body), {
     quiet422: true,
-    success: (c) => `${c.make} ${c.model} added to Sourcing.`,
+    success: (c) => t("addCar.added", { car: `${c.make} ${c.model}` }),
   });
 
   const onSubmit = handleSubmit(async (v) => {
@@ -75,13 +76,13 @@ export function AddCarDialog({
     <Dialog
       open={open}
       onOpenChange={onOpenChange}
-      title="Add car"
-      description="Start in Sourcing. Everything else can be filled in later."
+      title={t("addCar.title")}
+      description={t("addCar.description")}
       onOpenFocus={() => setFocus("make")}
     >
       <form onSubmit={onSubmit} className="flex flex-col gap-4" noValidate>
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Make" error={err("make")}>
+          <Field label={t("addCar.make")} error={err("make")}>
             {(id, inv) => (
               <input
                 id={id}
@@ -92,7 +93,7 @@ export function AddCarDialog({
               />
             )}
           </Field>
-          <Field label="Model" error={err("model")}>
+          <Field label={t("addCar.model")} error={err("model")}>
             {(id, inv) => (
               <input
                 id={id}
@@ -103,7 +104,7 @@ export function AddCarDialog({
               />
             )}
           </Field>
-          <Field label="Year" error={err("year")}>
+          <Field label={t("addCar.year")} error={err("year")}>
             {(id, inv) => (
               <input
                 id={id}
@@ -115,10 +116,10 @@ export function AddCarDialog({
               />
             )}
           </Field>
-          <Field label="Supplier" error={err("supplier_id")}>
+          <Field label={t("addCar.supplier")} error={err("supplier_id")}>
             {(id, inv) => (
               <select id={id} className="input" aria-invalid={inv} {...register("supplier_id")}>
-                <option value="">Pick a supplier</option>
+                <option value="">{t("addCar.pickSupplier")}</option>
                 {suppliers.data?.map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.name}
@@ -128,24 +129,20 @@ export function AddCarDialog({
             )}
           </Field>
         </div>
-        <Field
-          label="VIN"
-          error={err("vin")}
-          hint="Optional in Sourcing. Needed before the car moves to Purchased."
-        >
+        <Field label={t("addCar.vin")} error={err("vin")} hint={t("addCar.vinHint")}>
           {(id, inv) => (
             <input
               id={id}
               className="input mono uppercase"
               maxLength={17}
               aria-invalid={inv}
-              placeholder="17 characters"
+              placeholder={t("addCar.vinPlaceholder")}
               {...register("vin")}
             />
           )}
         </Field>
         <MoneyInput
-          label="Purchase cost (optional)"
+          label={t("addCar.purchaseCost")}
           amountName="purchase"
           register={register}
           watch={watch}
@@ -155,10 +152,10 @@ export function AddCarDialog({
         <FormError message={formError} />
         <div className="flex justify-end gap-2">
           <button type="button" className="btn ghost" onClick={() => onOpenChange(false)}>
-            Cancel
+            {t("common.cancel")}
           </button>
           <button type="submit" className="btn primary" disabled={isSubmitting}>
-            Add car
+            {t("addCar.title")}
           </button>
         </div>
       </form>

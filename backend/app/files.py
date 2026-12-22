@@ -10,6 +10,7 @@ from sqlalchemy.engine import Connection
 
 from app import db
 from app.errors import Invalid
+from app.i18n import t
 from app.services.common import get_row
 
 MAX_BYTES = 20 * 1024 * 1024
@@ -68,13 +69,13 @@ def save_upload(
     content_type = (content_type or "").split(";")[0].strip().lower()
     if content_type not in ALLOWED:
         raise Invalid(
-            "This file type can't be uploaded.",
-            {"file": "Upload images, PDFs or office documents."},
+            t("This file type can't be uploaded."),
+            {"file": t("Upload images, PDFs or office documents.")},
         )
     if len(content) > MAX_BYTES:
-        raise Invalid("The file is too large.", {"file": "Files can be up to 20 MB."})
+        raise Invalid(t("The file is too large."), {"file": t("Files can be up to 20 MB.")})
     if not content:
-        raise Invalid("The file is empty.", {"file": "The file is empty."})
+        raise Invalid(t("The file is empty."), {"file": t("The file is empty.")})
     folder = uploads / str(car_id)
     folder.mkdir(parents=True, exist_ok=True)
     stored = secrets.token_hex(16) + ALLOWED[content_type]

@@ -1,15 +1,15 @@
 import type { FieldValues, Path, UseFormSetError } from "react-hook-form";
+import { translate } from "../i18n";
 import { ApiError } from "./api";
-import { parseAmount } from "./money";
+import { normalizeRate, parseAmount } from "./money";
 import type { Currency, MoneyIn } from "./types";
 
-/** Put the server's field errors next to the fields they belong to. Returns a message for the rest. */
 export function applyServerErrors<T extends FieldValues>(
   e: unknown,
   setError: UseFormSetError<T>,
   map: Record<string, string> = {},
 ): string {
-  if (!(e instanceof ApiError)) return "Something went wrong. Try again.";
+  if (!(e instanceof ApiError)) return translate("errors.genericRetry");
   const fields = Object.entries(e.fields);
   if (e.status !== 422 || fields.length === 0) return e.message;
   const leftover: string[] = [];
@@ -25,7 +25,7 @@ export function applyServerErrors<T extends FieldValues>(
 export function moneyIn(amount: string, currency: Currency, rate?: string): MoneyIn | null {
   const cents = parseAmount(amount);
   if (cents === null) return null;
-  return { cents, currency, rate: currency === "USD" ? (rate ?? "").trim() || null : null };
+  return { cents, currency, rate: currency === "USD" ? normalizeRate(rate ?? "") || null : null };
 }
 
 export function todayISO(): string {

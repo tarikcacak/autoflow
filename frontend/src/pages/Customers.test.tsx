@@ -104,7 +104,7 @@ describe("Customer detail", () => {
     });
     renderDetail();
     expect(await screen.findByText("2019 BMW 320d")).toBeInTheDocument();
-    expect(screen.getByText("Follow up 2026-12-22 · Wants black")).toHaveClass("text-over");
+    expect(screen.getByText("Follow up 22 Dec 2026 · Wants black")).toHaveClass("text-over");
     expect(screen.getByText("No car picked yet")).toBeInTheDocument();
     expect(screen.getByText("No follow-up")).toHaveClass("text-muted");
   });
@@ -134,15 +134,15 @@ describe("Customer detail", () => {
     });
     const { user } = renderDetail();
     const sold = (await screen.findByText("2020 Audi A4")).closest("tr")!;
-    expect(within(sold).getByText("2026-12-21")).toBeInTheDocument();
+    expect(within(sold).getByText("21 Dec 2026")).toBeInTheDocument();
     expect(within(sold).getByText("€25,000.00")).toBeInTheDocument();
-    expect(within(sold).getByText("sold")).toHaveClass("selling");
+    expect(within(sold).getByText("Sold")).toHaveClass("selling");
     const cancelled = screen.getByText("2018 VW Golf").closest("tr")!;
-    expect(within(cancelled).getByText("cancelled")).toHaveClass("stuck");
-    expect(within(cancelled).getByText("2026-12-20")).toBeInTheDocument();
+    expect(within(cancelled).getByText("Cancelled")).toHaveClass("stuck");
+    expect(within(cancelled).getByText("20 Dec 2026")).toBeInTheDocument();
     const undated = screen.getByText("2017 Opel Astra").closest("tr")!;
     expect(within(undated).getAllByText("—")).toHaveLength(2);
-    await user.click(within(sold).getByText("sold"));
+    await user.click(within(sold).getByText("Sold"));
     expect(await screen.findByText("Other page")).toBeInTheDocument();
   });
 

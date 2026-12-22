@@ -76,12 +76,12 @@ describe("Sale tab", () => {
     const sold = screen.getByTestId("sale-sold");
     expect(sold).toHaveTextContent("Sale price€25,000.00 incl. €4,000.00 VAT");
     expect(sold).toHaveTextContent("Net sale (EUR)€21,000.00");
-    expect(sold).toHaveTextContent("Sold on2026-12-21");
-    expect(sold).toHaveTextContent("Delivered on2026-12-22");
+    expect(sold).toHaveTextContent("Sold on21 Dec 2026");
+    expect(sold).toHaveTextContent("Delivered on22 Dec 2026");
     expect(sold).toHaveTextContent("NotesPaid in full");
 
     const [kept, refunded] = screen.getAllByTestId("sale-cancelled");
-    expect(kept).toHaveTextContent("Cancelled on2026-12-19");
+    expect(kept).toHaveTextContent("Cancelled on19 Dec 2026");
     expect(within(kept).getByTestId("deposit-outcome")).toHaveTextContent("Kept");
     expect(within(kept).queryByRole("link")).not.toBeInTheDocument();
     expect(within(refunded).getByTestId("deposit-outcome")).toHaveTextContent("Refunded");
@@ -104,10 +104,10 @@ describe("Sale tab", () => {
       "href",
       "/customers/2",
     );
-    const overdue = screen.getByText("Follow up 2026-12-22 · Wants a test drive");
+    const overdue = screen.getByText("Follow up 22 Dec 2026 · Wants a test drive");
     expect(overdue).toHaveClass("text-over");
     expect(screen.getByText("No follow-up set")).toHaveClass("text-muted");
-    expect(screen.getByText("viewing")).toBeInTheDocument();
+    expect(screen.getByText("Viewing")).toBeInTheDocument();
   });
 
   it("adds a lead for this car", async () => {

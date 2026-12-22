@@ -9,12 +9,14 @@ Rules (spec §2.5):
 
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
+from app.i18n import t
+
 CURRENCIES = ("EUR", "BAM", "USD")
 BAM_PER_EUR = Decimal("1.95583")
 # Stored with each BAM amount for reference. Conversion divides by the peg exactly.
 BAM_RATE = str((Decimal(1) / BAM_PER_EUR).quantize(Decimal("0.000001"), rounding=ROUND_HALF_UP))
 MAX_RATE_PLACES = 6
-UNKNOWN_CURRENCY = "Unknown currency {}. Use EUR, BAM or USD."
+UNKNOWN_CURRENCY = "Unknown currency {currency}. Use EUR, BAM or USD."
 
 
 class MoneyError(ValueError):
@@ -26,12 +28,12 @@ def parse_rate(value) -> Decimal:
     try:
         rate = Decimal(str(value).strip())
     except (InvalidOperation, AttributeError):
-        raise MoneyError("Enter the rate as a number, for example 0.92.") from None
+        raise MoneyError(t("Enter the rate as a number, for example 0.92.")) from None
     if not rate.is_finite() or rate <= 0:
-        raise MoneyError("The rate must be more than 0.")
+        raise MoneyError(t("The rate must be more than 0."))
     exponent = rate.as_tuple().exponent
     if isinstance(exponent, int) and -exponent > MAX_RATE_PLACES:
-        raise MoneyError("Use at most 6 decimal places for the rate.")
+        raise MoneyError(t("Use at most 6 decimal places for the rate."))
     return rate
 
 
@@ -43,14 +45,14 @@ def rate_for(currency: str, usd_rate=None) -> str:
         return BAM_RATE
     if currency == "USD":
         if usd_rate is None or str(usd_rate).strip() == "":
-            raise MoneyError("Enter the USD to EUR rate for this amount.")
+            raise MoneyError(t("Enter the USD to EUR rate for this amount."))
         return format(parse_rate(usd_rate).normalize(), "f")
-    raise MoneyError(UNKNOWN_CURRENCY.format(currency))
+    raise MoneyError(t(UNKNOWN_CURRENCY, currency=currency))
 
 
 def known_currency(currency: object) -> str:
     if not isinstance(currency, str) or currency not in CURRENCIES:
-        raise MoneyError(UNKNOWN_CURRENCY.format(currency))
+        raise MoneyError(t(UNKNOWN_CURRENCY, currency=currency))
     return currency
 
 
@@ -69,9 +71,9 @@ def to_eur_cents(cents: int, currency: str, rate: str | Decimal | None = None) -
         return round_cents(amount / BAM_PER_EUR)
     if currency == "USD":
         if rate is None:
-            raise MoneyError("A USD amount needs its rate.")
+            raise MoneyError(t("A USD amount needs its rate."))
         return round_cents(amount * Decimal(str(rate)))
-    raise MoneyError(f"Unknown currency {currency}.")
+    raise MoneyError(t(UNKNOWN_CURRENCY, currency=currency))
 
 
 def money(cents: int | None, currency: str | None = "EUR") -> dict | None:

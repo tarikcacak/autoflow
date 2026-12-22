@@ -387,6 +387,17 @@ p {
   select.input {
     appearance: auto;
   }
+  .page-title {
+    flex: 1 1 0;
+    min-width: min(100%, 18rem);
+  }
+
+  .language-picker {
+    width: auto;
+    background: var(--panel);
+    box-shadow: var(--shadow);
+    cursor: pointer;
+  }
 
   /* Tables: rows separated by alternating tints, no lines. */
   .table {

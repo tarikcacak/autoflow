@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { StageBadge } from "../components/Badge";
 import { Icon } from "../components/Icon";
@@ -7,87 +8,96 @@ import { PageHeader } from "../components/Layout";
 import { RecordForm, blankFrom, type FieldDef } from "../components/RecordForm";
 import { SimpleList } from "../components/SimpleList";
 import { Empty, ErrorBox, Loading } from "../components/States";
+import { translate } from "../i18n";
 import { api } from "../lib/api";
 import { useAction } from "../lib/queries";
 import type { Supplier } from "../lib/types";
 
-const KINDS = [
-  { value: "auction", label: "Auction" },
-  { value: "dealer", label: "Dealer" },
-  { value: "private", label: "Private seller" },
+const KINDS = ["auction", "dealer", "private"];
+const kindLabel = (k: string) => (KINDS.includes(k) ? translate(`suppliers.kinds.${k}`) : k);
+const supplierFields = (): FieldDef[] => [
+  { name: "name", label: translate("common.name"), required: true },
+  {
+    name: "kind",
+    label: translate("suppliers.kind"),
+    type: "select",
+    options: KINDS.map((k) => ({ value: k, label: kindLabel(k) })),
+    required: true,
+  },
+  { name: "country", label: translate("common.country") },
+  { name: "contact_name", label: translate("common.contact") },
+  { name: "phone", label: translate("common.phone"), type: "tel" },
+  { name: "email", label: translate("common.email"), type: "email" },
+  { name: "notes", label: translate("common.notes"), type: "textarea" },
 ];
-const FIELDS: FieldDef[] = [
-  { name: "name", label: "Name", required: true },
-  { name: "kind", label: "Kind", type: "select", options: KINDS, required: true },
-  { name: "country", label: "Country" },
-  { name: "contact_name", label: "Contact" },
-  { name: "phone", label: "Phone", type: "tel" },
-  { name: "email", label: "Email", type: "email" },
-  { name: "notes", label: "Notes", type: "textarea" },
-];
-const kindLabel = (k: string) => KINDS.find((x) => x.value === k)?.label ?? k;
 
 export function Suppliers() {
+  const { t } = useTranslation();
   const [adding, setAdding] = useState(false);
   const nav = useNavigate();
   const create = useAction((b: unknown) => api.post<Supplier>("/suppliers", b), {
-    success: "Supplier added.",
+    success: t("suppliers.added"),
     onSuccess: (s) => nav(`/suppliers/${s.id}`),
   });
   return (
     <>
       <PageHeader
-        title="Suppliers"
-        sub="Auctions, dealers and private sellers you buy from"
+        title={t("suppliers.title")}
+        sub={t("suppliers.sub")}
         actions={
           <button className="btn ghost" onClick={() => setAdding(true)}>
             <Icon name="plus" />
-            Add supplier
+            {t("suppliers.add")}
           </button>
         }
       />
       <SimpleList<Supplier>
         path="/suppliers"
-        searchLabel="Name, phone or email"
-        empty="No suppliers yet."
+        searchLabel={t("suppliers.searchPlaceholder")}
+        empty={t("suppliers.empty")}
         defaultSort="name"
         href={(s) => `/suppliers/${s.id}`}
         columns={[
           {
             key: "name",
-            label: "Name",
+            label: t("common.name"),
             sort: "name",
             render: (s) => <span className="font-semibold text-strong">{s.name}</span>,
           },
-          { key: "kind", label: "Kind", sort: "kind", render: (s) => kindLabel(s.kind) },
+          {
+            key: "kind",
+            label: t("suppliers.kind"),
+            sort: "kind",
+            render: (s) => kindLabel(s.kind),
+          },
           {
             key: "country",
-            label: "Country",
+            label: t("common.country"),
             sort: "country",
             render: (s) => s.country ?? "—",
             phoneHidden: true,
           },
           {
             key: "contact",
-            label: "Contact",
+            label: t("common.contact"),
             render: (s) => s.contact_name ?? "—",
             phoneHidden: true,
           },
           {
             key: "phone",
-            label: "Phone",
+            label: t("common.phone"),
             render: (s) => <span className="mono">{s.phone ?? "—"}</span>,
             phoneHidden: true,
           },
-          { key: "cars", label: "Cars", num: true, render: (s) => s.car_count ?? 0 },
+          { key: "cars", label: t("common.cars"), num: true, render: (s) => s.car_count ?? 0 },
         ]}
       />
       {adding && (
         <RecordForm
-          title="Add supplier"
-          fields={FIELDS}
-          initial={blankFrom(FIELDS, null, { kind: "dealer" })}
-          submitLabel="Add supplier"
+          title={t("suppliers.add")}
+          fields={supplierFields()}
+          initial={blankFrom(supplierFields(), null, { kind: "dealer" })}
+          submitLabel={t("suppliers.add")}
           onSubmit={(v) => create.mutateAsync(v)}
           onClose={() => setAdding(false)}
         />
@@ -97,6 +107,7 @@ export function Suppliers() {
 }
 
 export function SupplierDetail() {
+  const { t } = useTranslation();
   const id = Number(useParams().id);
   const nav = useNavigate();
   const [editing, setEditing] = useState(false);
@@ -109,10 +120,10 @@ export function SupplierDetail() {
     queryFn: () => api.get<Supplier>(`/suppliers/${id}`),
   });
   const save = useAction((b: unknown) => api.patch(`/suppliers/${id}`, b), {
-    success: "Supplier saved.",
+    success: t("suppliers.saved"),
   });
   const del = useAction(() => api.del(`/suppliers/${id}`), {
-    success: "Supplier deleted.",
+    success: t("suppliers.deleted"),
     onSuccess: () => nav("/suppliers"),
   });
   if (isLoading) return <Loading />;
@@ -125,38 +136,38 @@ export function SupplierDetail() {
         actions={
           <>
             <button className="btn ghost" onClick={() => setEditing(true)}>
-              Edit
+              {t("common.edit")}
             </button>
             <button
               className="btn ghost"
               onClick={() => del.mutate(undefined)}
-              title="Only a supplier with no cars can be deleted"
+              title={t("suppliers.deleteHint")}
             >
-              Delete
+              {t("common.delete")}
             </button>
           </>
         }
       />
       <div className="grid gap-6 grid-cols-1 lg:grid-cols-[1fr_2fr] items-start">
         <section className="panel">
-          <h2 className="panel-title">Contact</h2>
+          <h2 className="panel-title">{t("common.contact")}</h2>
           <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
-            <dt className="text-muted">Contact</dt>
+            <dt className="text-muted">{t("common.contact")}</dt>
             <dd>{s.contact_name ?? "—"}</dd>
-            <dt className="text-muted">Phone</dt>
+            <dt className="text-muted">{t("common.phone")}</dt>
             <dd className="mono">{s.phone ?? "—"}</dd>
-            <dt className="text-muted">Email</dt>
+            <dt className="text-muted">{t("common.email")}</dt>
             <dd>{s.email ?? "—"}</dd>
-            <dt className="text-muted">Notes</dt>
+            <dt className="text-muted">{t("common.notes")}</dt>
             <dd>{s.notes ?? "—"}</dd>
           </dl>
         </section>
         <section className="panel">
           <h2 className="panel-title">
-            Cars <small>{s.cars?.length ?? 0}</small>
+            {t("common.cars")} <small>{s.cars?.length ?? 0}</small>
           </h2>
           {s.cars?.length === 0 ? (
-            <Empty>No cars from this supplier yet.</Empty>
+            <Empty>{t("suppliers.noCars")}</Empty>
           ) : (
             <table className="table">
               <tbody>
@@ -171,7 +182,7 @@ export function SupplierDetail() {
                     <td className="mono hidden md:table-cell">{c.vin ?? "—"}</td>
                     <td>
                       {c.status === "dropped" ? (
-                        <span className="badge neutral">Dropped</span>
+                        <span className="badge neutral">{t("common.dropped")}</span>
                       ) : (
                         <StageBadge stage={c.stage} short />
                       )}
@@ -185,10 +196,10 @@ export function SupplierDetail() {
       </div>
       {editing && (
         <RecordForm
-          title="Edit supplier"
-          fields={FIELDS}
-          initial={blankFrom(FIELDS, s)}
-          submitLabel="Save supplier"
+          title={t("suppliers.edit")}
+          fields={supplierFields()}
+          initial={blankFrom(supplierFields(), s)}
+          submitLabel={t("suppliers.save")}
           onSubmit={(v) => save.mutateAsync(v)}
           onClose={() => setEditing(false)}
         />

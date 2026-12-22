@@ -8,20 +8,21 @@ import {
   type SortingState,
 } from "@tanstack/react-table";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { StageBadge } from "../components/Badge";
 import { Icon } from "../components/Icon";
 import { PageHeader } from "../components/Layout";
 import { Empty, ErrorBox } from "../components/States";
+import { translate } from "../i18n";
 import { api } from "../lib/api";
 import { formatMoney } from "../lib/money";
-import { STAGES } from "../lib/stages";
+import { STAGES, stageShort } from "../lib/stages";
 import type { Car, Page, StageKey } from "../lib/types";
 
 const PAGE_SIZE = 25;
 const col = createColumnHelper<Car>();
 
-/** Read the inventory filters from the URL. Kept here so a reload or a shared link shows the same list. */
 export function readFilters(p: URLSearchParams) {
   return {
     q: p.get("q") ?? "",
@@ -53,52 +54,57 @@ const ARIA_SORT: Record<string, "ascending" | "descending"> = {
 
 const COLUMNS = [
   col.accessor("vin", {
-    header: "VIN",
+    header: () => translate("inventory.vin"),
     cell: (c) => <span className="mono">{c.getValue() ?? "—"}</span>,
   }),
   col.accessor((r) => `${r.make} ${r.model}`, {
     id: "make",
-    header: "Make and model",
+    header: () => translate("inventory.makeModel"),
     cell: (c) => (
       <span className="font-semibold text-strong">
         {c.getValue()}
-        {c.row.original.status === "dropped" && <span className="badge neutral ml-2">Dropped</span>}
+        {c.row.original.status === "dropped" && (
+          <span className="badge neutral ml-2">{translate("common.dropped")}</span>
+        )}
       </span>
     ),
   }),
   col.accessor("year", {
-    header: "Year",
+    header: () => translate("inventory.year"),
     cell: (c) => <span className="mono">{c.getValue() ?? "—"}</span>,
   }),
   col.accessor("stage", {
     id: "stage",
-    header: "Stage",
+    header: () => translate("common.stage"),
     cell: (c) => <StageBadge stage={c.getValue()} short />,
   }),
   col.accessor("days_in_stage", {
     id: "days",
-    header: "Days in stage",
+    header: () => translate("inventory.daysInStage"),
     cell: (c) => {
       const r = c.row.original;
       return (
         <span className={`mono ${r.stuck ? "text-over font-medium" : ""}`}>
           {r.days_in_stage}
           {r.stage_limit !== null ? ` / ${r.stage_limit}` : ""}
-          {r.stuck ? " · stuck" : ""}
+          {r.stuck ? ` · ${translate("inventory.stuck")}` : ""}
         </span>
       );
     },
   }),
-  col.accessor("location", { header: "Location", cell: (c) => c.getValue() ?? "—" }),
+  col.accessor("location", {
+    header: () => translate("common.location"),
+    cell: (c) => c.getValue() ?? "—",
+  }),
   col.accessor("landed_cost", {
     id: "landed_cost",
-    header: "Landed cost",
+    header: () => translate("inventory.landedCost"),
     cell: (c) => formatMoney(c.getValue()),
     meta: { num: true },
   }),
   col.accessor("asking_price", {
     id: "asking_price",
-    header: "Asking price",
+    header: () => translate("inventory.askingPrice"),
     cell: (c) => formatMoney(c.getValue()),
     meta: { num: true },
   }),
@@ -137,7 +143,7 @@ const carsQuery = (f: Filters) => ({
 });
 
 const carCount = (total: number, filtered: boolean) =>
-  `${total} car${total === 1 ? "" : "s"}${filtered ? " match the filters" : ""}`;
+  translate(filtered ? "inventory.countFiltered" : "inventory.count", { count: total });
 
 function applyFilterChanges(params: URLSearchParams, changes: FilterChanges, keepPage: boolean) {
   const next = new URLSearchParams(params);
@@ -178,6 +184,7 @@ function useDebouncedSearch(initial: string, update: ReturnType<typeof useFilter
 }
 
 export function Inventory() {
+  const { t } = useTranslation();
   const [params, setParams] = useSearchParams();
   const f = readFilters(params);
   const update = useFilterUpdater(setParams);
@@ -199,8 +206,8 @@ export function Inventory() {
   return (
     <>
       <PageHeader
-        title="Inventory"
-        sub={query.data ? carCount(total, hasAnyFilter(f)) : "All cars"}
+        title={t("inventory.title")}
+        sub={query.data ? carCount(total, hasAnyFilter(f)) : t("inventory.all")}
       />
       <section className="panel flex flex-col gap-4">
         <FilterBar
@@ -214,9 +221,7 @@ export function Inventory() {
         {query.error && <ErrorBox error={query.error} retry={query.refetch} />}
         <div className="overflow-x-auto">
           <CarsTable cars={query.data?.items ?? []} f={f} update={update} />
-          {query.data && query.data.items.length === 0 && (
-            <Empty>No cars match these filters.</Empty>
-          )}
+          {query.data && query.data.items.length === 0 && <Empty>{t("inventory.noMatch")}</Empty>}
         </div>
         <Pager page={f.page} pages={pages} update={update} />
       </section>
@@ -237,6 +242,7 @@ function FilterBar({
   update: UpdateFilters;
   onClear: () => void;
 }) {
+  const { t } = useTranslation();
   const filters = useQuery({
     queryKey: ["car-filters"],
     queryFn: () => api.get<{ makes: string[]; locations: string[] }>("/cars/filters"),
@@ -244,57 +250,57 @@ function FilterBar({
   return (
     <div className="flex flex-wrap gap-3 items-end">
       <label className="field w-full sm:w-[260px]">
-        <span className="field-label">Search</span>
+        <span className="field-label">{t("common.search")}</span>
         <input
           className="input"
           value={qText}
           onChange={(e) => onQText(e.target.value)}
-          placeholder="VIN, make or model"
-          aria-label="Filter by VIN, make or model"
+          placeholder={t("inventory.searchPlaceholder")}
+          aria-label={t("inventory.searchAria")}
         />
       </label>
       <OptionFilter
-        label="Make"
+        label={t("inventory.make")}
         width="w-[160px]"
-        anyLabel="Any make"
+        anyLabel={t("inventory.anyMake")}
         value={f.make}
         options={filters.data?.makes}
         onChange={(v) => update({ make: v || null })}
       />
       <YearFilter
-        label="Year from"
+        label={t("inventory.yearFrom")}
         value={f.year_from}
         placeholder="2015"
         onChange={(v) => update({ year_from: digitsOrNull(v) })}
       />
       <YearFilter
-        label="Year to"
+        label={t("inventory.yearTo")}
         value={f.year_to}
         placeholder="2024"
         onChange={(v) => update({ year_to: digitsOrNull(v) })}
       />
       <OptionFilter
-        label="Location"
+        label={t("common.location")}
         width="w-[180px]"
-        anyLabel="Any location"
+        anyLabel={t("inventory.anyLocation")}
         value={f.location}
         options={filters.data?.locations}
         onChange={(v) => update({ location: v || null })}
       />
       <div className="flex gap-2 pb-[2px]">
         <ToggleChip
-          label="Stuck only"
+          label={t("inventory.stuckOnly")}
           on={f.stuck}
           onToggle={() => update({ stuck: f.stuck ? null : "1" })}
         />
         <ToggleChip
-          label="Show dropped"
+          label={t("inventory.showDropped")}
           on={f.dropped}
           onToggle={() => update({ dropped: f.dropped ? null : "1" })}
         />
         {hasAnyFilter(f) ? (
           <button className="link" onClick={onClear}>
-            Clear filters
+            {t("inventory.clearFilters")}
           </button>
         ) : null}
       </div>
@@ -371,10 +377,11 @@ function ToggleChip({ label, on, onToggle }: { label: string; on: boolean; onTog
 }
 
 function StageFilter({ f, update }: { f: Filters; update: UpdateFilters }) {
+  const { t } = useTranslation();
   const toggleStage = (s: StageKey) =>
     update({ stage: f.stage.includes(s) ? f.stage.filter((x) => x !== s) : [...f.stage, s] });
   return (
-    <div className="flex flex-wrap gap-2" role="group" aria-label="Stage filter">
+    <div className="flex flex-wrap gap-2" role="group" aria-label={t("inventory.stageFilter")}>
       {STAGES.map((s) => (
         <button
           key={s.key}
@@ -383,7 +390,7 @@ function StageFilter({ f, update }: { f: Filters; update: UpdateFilters }) {
           onClick={() => toggleStage(s.key)}
         >
           <i className={`dot ${s.phase}`} />
-          {s.short}
+          {stageShort(s.key)}
         </button>
       ))}
     </div>
@@ -465,11 +472,10 @@ const ariaSort = (s: false | SortDirection) => (s ? ARIA_SORT[s] : "none");
 const sortArrow = (s: false | SortDirection) => (s ? SORT_ARROWS[s] : "");
 
 function Pager({ page, pages, update }: { page: number; pages: number; update: UpdateFilters }) {
+  const { t } = useTranslation();
   return (
     <div className="flex items-center justify-between gap-3 text-[13px] text-muted">
-      <span>
-        Page {page} of {pages}
-      </span>
+      <span>{t("common.pageOf", { page, pages })}</span>
       <div className="flex gap-2">
         <button
           className="btn ghost small"
@@ -477,14 +483,14 @@ function Pager({ page, pages, update }: { page: number; pages: number; update: U
           onClick={() => update({ page: String(page - 1) }, true)}
         >
           <Icon name="back" />
-          Previous
+          {t("common.previous")}
         </button>
         <button
           className="btn ghost small"
           disabled={page >= pages}
           onClick={() => update({ page: String(page + 1) }, true)}
         >
-          Next
+          {t("common.next")}
           <Icon name="arrow" />
         </button>
       </div>

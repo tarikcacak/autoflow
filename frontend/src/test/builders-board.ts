@@ -1,4 +1,4 @@
-import { PHASES, STAGES, nextStage, prevStage } from "../lib/stages";
+import { PHASES, STAGES, nextStage, phaseLabel, prevStage, stageLabel } from "../lib/stages";
 import type { Board, BoardPhase, BoardStage, Card, StageKey, StuckCard } from "../lib/types";
 import { buildActions, buildCard } from "./builders";
 
@@ -15,7 +15,7 @@ const buildStage = (key: StageKey, cars: Card[]): BoardStage => {
   const info = STAGES.find((s) => s.key === key)!;
   return {
     key,
-    label: info.label,
+    label: stageLabel(key),
     phase: info.phase,
     limit: STAGE_LIMIT_DAYS,
     count: cars.length,
@@ -31,7 +31,7 @@ const buildPhase = (key: BoardPhase["key"], stages: BoardStage[]): BoardPhase =>
   const own = stages.filter((s) => s.phase === key);
   return {
     key,
-    label: PHASES.find((p) => p.key === key)!.label,
+    label: phaseLabel(key),
     count: sumBy(own, (s) => s.count),
     stuck: sumBy(own, (s) => s.stuck),
     stages: own.map((s) => s.key),

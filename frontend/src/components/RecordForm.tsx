@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { ApiError } from "../lib/api";
 import { Dialog } from "./Dialog";
 import { Field, FormError } from "./Field";
@@ -13,7 +14,6 @@ export type FieldDef = {
   wide?: boolean;
 };
 
-/** A plain create/edit dialog for simple records (suppliers, customers, shipments). */
 export function RecordForm({
   title,
   fields,
@@ -29,6 +29,7 @@ export function RecordForm({
   onSubmit: (values: Record<string, string | null>) => Promise<unknown>;
   onClose: () => void;
 }) {
+  const { t } = useTranslation();
   const [values, setValues] = useState(initial);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
@@ -40,7 +41,7 @@ export function RecordForm({
     const missing: Record<string, string> = {};
     for (const f of fields)
       if (f.required && !values[f.name]?.trim())
-        missing[f.name] = `Enter the ${f.label.toLowerCase()}.`;
+        missing[f.name] = t("validation.enterField", { field: f.label });
     setErrors(missing);
     if (Object.keys(missing).length) return;
     setBusy(true);
@@ -52,7 +53,7 @@ export function RecordForm({
       onClose();
     } catch (er) {
       if (er instanceof ApiError && Object.keys(er.fields).length) setErrors(er.fields);
-      else setFormError(er instanceof Error ? er.message : "Something went wrong.");
+      else setFormError(er instanceof Error ? er.message : t("errors.generic"));
     } finally {
       setBusy(false);
     }
@@ -84,7 +85,7 @@ export function RecordForm({
                 if (f.type === "select")
                   return (
                     <select {...common}>
-                      {!f.required && <option value="">Not set</option>}
+                      {!f.required && <option value="">{t("common.notSet")}</option>}
                       {f.options!.map((o) => (
                         <option key={o.value} value={o.value}>
                           {o.label}
@@ -100,7 +101,7 @@ export function RecordForm({
         <FormError message={formError} />
         <div className="flex justify-end gap-2">
           <button type="button" className="btn ghost" onClick={onClose}>
-            Cancel
+            {t("common.cancel")}
           </button>
           <button type="submit" className="btn primary" disabled={busy}>
             {submitLabel}

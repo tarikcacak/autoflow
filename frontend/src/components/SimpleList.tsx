@@ -1,5 +1,6 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { api } from "../lib/api";
 import type { Page } from "../lib/types";
@@ -15,7 +16,6 @@ export type Column<T> = {
   sort?: string;
 };
 
-/** A searchable, sortable, paged list backed by one list endpoint. */
 export function SimpleList<T extends { id: number }>({
   path,
   columns,
@@ -35,6 +35,7 @@ export function SimpleList<T extends { id: number }>({
   defaultSort?: string;
   toolbar?: ReactNode;
 }) {
+  const { t } = useTranslation();
   const [q, setQ] = useState("");
   const [page, setPage] = useState(1);
   const [sort, setSort] = useState<{ key: string; order: "asc" | "desc" } | null>(
@@ -60,7 +61,7 @@ export function SimpleList<T extends { id: number }>({
     <section className="panel flex flex-col gap-4">
       <div className="flex flex-wrap gap-3 items-end">
         <label className="field w-full sm:w-[280px]">
-          <span className="field-label">Search</span>
+          <span className="field-label">{t("common.search")}</span>
           <input
             className="input"
             value={q}
@@ -135,9 +136,7 @@ export function SimpleList<T extends { id: number }>({
       </div>
       {pages > 1 && (
         <div className="flex items-center justify-between text-[13px] text-muted">
-          <span>
-            Page {page} of {pages}
-          </span>
+          <span>{t("common.pageOf", { page, pages })}</span>
           <div className="flex gap-2">
             <button
               className="btn ghost small"
@@ -145,14 +144,14 @@ export function SimpleList<T extends { id: number }>({
               onClick={() => setPage(page - 1)}
             >
               <Icon name="back" />
-              Previous
+              {t("common.previous")}
             </button>
             <button
               className="btn ghost small"
               disabled={page >= pages}
               onClick={() => setPage(page + 1)}
             >
-              Next
+              {t("common.next")}
               <Icon name="arrow" />
             </button>
           </div>

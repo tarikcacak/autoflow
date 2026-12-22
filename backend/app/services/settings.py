@@ -7,8 +7,9 @@ from sqlalchemy.engine import Connection
 
 from app import db
 from app.errors import Invalid
+from app.i18n import stage_label, t
 from app.money import BAM_PER_EUR, BAM_RATE
-from app.stages import DEFAULT_STAGE_LIMITS, STAGE_KEYS, STAGE_LABEL
+from app.stages import DEFAULT_STAGE_LIMITS, STAGE_KEYS
 
 
 def get_value(conn: Connection, key: str, default=None):
@@ -36,8 +37,8 @@ def stage_limits(conn: Connection) -> dict[str, int | None]:
 
 def has_sample_data(conn: Connection) -> bool:
     return any(
-        conn.execute(select(t.c.id).where(t.c.is_sample.is_(True)).limit(1)).first()
-        for t in db.DATA_TABLES
+        conn.execute(select(table.c.id).where(table.c.is_sample.is_(True)).limit(1)).first()
+        for table in db.DATA_TABLES
     )
 
 
@@ -58,18 +59,19 @@ def update_settings(conn: Connection, data: dict) -> dict:
         errors = {}
         for key, value in data["stage_limits"].items():
             if key not in STAGE_KEYS:
-                errors[f"stage_limits.{key}"] = "Unknown stage."
+                errors[f"stage_limits.{key}"] = t("Unknown stage.")
                 continue
             if value is not None and (
                 not isinstance(value, int) or isinstance(value, bool) or value < 1 or value > 3650
             ):
-                errors[f"stage_limits.{key}"] = (
-                    f"{STAGE_LABEL[key]}: enter whole days from 1 to 3650, or leave it empty."
+                errors[f"stage_limits.{key}"] = t(
+                    "{stage}: enter whole days from 1 to 3650, or leave it empty.",
+                    stage=stage_label(key),
                 )
                 continue
             limits[key] = value
         if errors:
-            raise Invalid("Check the stuck limits.", errors)
+            raise Invalid(t("Check the stuck limits."), errors)
         set_value(conn, "stage_limits", limits)
     return get_settings(conn)
 
@@ -85,19 +87,19 @@ def _adopt_worked_on_cars(conn: Connection, sample_car_ids: list[int]) -> list[i
         return []
     kept: set[int] = set()
     for name in REAL_WORK_TABLES:
-        t = db.metadata.tables[name]
+        table = db.metadata.tables[name]
         kept |= {
             r[0]
             for r in conn.execute(
-                select(t.c.car_id)
-                .where(t.c.car_id.in_(sample_car_ids), t.c.is_sample.is_(False))
+                select(table.c.car_id)
+                .where(table.c.car_id.in_(sample_car_ids), table.c.is_sample.is_(False))
                 .distinct()
             )
         }
     if kept:
         ids = sorted(kept)
-        for t in (db.stage_events, db.costs, db.documents, db.shipment_cars, db.sales):
-            conn.execute(t.update().where(t.c.car_id.in_(ids)).values(is_sample=False))
+        for table in (db.stage_events, db.costs, db.documents, db.shipment_cars, db.sales):
+            conn.execute(table.update().where(table.c.car_id.in_(ids)).values(is_sample=False))
         conn.execute(db.cars.update().where(db.cars.c.id.in_(ids)).values(is_sample=False))
     return sorted(kept)
 
@@ -124,11 +126,13 @@ def remove_sample_data(conn: Connection) -> dict:
         )
     ]
     removed = {}
-    for t in (db.stage_events, db.costs, db.documents, db.shipment_cars, db.sales):
+    for table in (db.stage_events, db.costs, db.documents, db.shipment_cars, db.sales):
         res = conn.execute(
-            t.delete().where(or_(t.c.is_sample.is_(True), t.c.car_id.in_(sample_car_ids)))
+            table.delete().where(
+                or_(table.c.is_sample.is_(True), table.c.car_id.in_(sample_car_ids))
+            )
         )
-        removed[t.name] = res.rowcount
+        removed[table.name] = res.rowcount
     conn.execute(db.leads.update().where(db.leads.c.car_id.in_(sample_car_ids)).values(car_id=None))
     removed["leads"] = conn.execute(
         db.leads.delete().where(db.leads.c.is_sample.is_(True))
@@ -163,7 +167,7 @@ def remove_sample_data(conn: Connection) -> dict:
         )
     ).rowcount
     # What is left was kept on purpose: real records use it. From now on it is real data.
-    for t in db.DATA_TABLES:
-        conn.execute(t.update().where(t.c.is_sample.is_(True)).values(is_sample=False))
+    for table in db.DATA_TABLES:
+        conn.execute(table.update().where(table.c.is_sample.is_(True)).values(is_sample=False))
     removed["cars_kept"] = len(kept_cars)
     return {"removed": removed, "files": stored}
