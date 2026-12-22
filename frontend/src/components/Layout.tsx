@@ -171,20 +171,23 @@ export function LanguagePicker() {
     await queryClient.invalidateQueries();
   };
   return (
-    <select
-      className="input language-picker"
-      value={currentLanguage()}
-      onChange={(e) => void change(e.target.value)}
-      aria-label={t("language.label")}
-      title={t("language.label")}
-      data-testid="language-picker"
-    >
-      {LANGUAGES.map((l) => (
-        <option key={l.code} value={l.code} lang={l.code}>
-          {l.name}
-        </option>
-      ))}
-    </select>
+    <div className="language-picker">
+      <select
+        className="input"
+        value={currentLanguage()}
+        onChange={(e) => void change(e.target.value)}
+        aria-label={t("language.label")}
+        title={t("language.label")}
+        data-testid="language-picker"
+      >
+        {LANGUAGES.map((l) => (
+          <option key={l.code} value={l.code} lang={l.code}>
+            {l.name}
+          </option>
+        ))}
+      </select>
+      <Icon name="chevron" className="language-picker-arrow" />
+    </div>
   );
 }
 
