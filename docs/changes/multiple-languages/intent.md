@@ -15,7 +15,7 @@ A language dropdown picker next to the dark/light mode toggle, that is available
 - Don't change the currency based on the language.
 - In the dropdown set the values like "English", "Deutsch" and "Español"
 - Everything the app shows is translated: the frontend UI and the messages from the backend (errors, validation messages, stage and phase names). Data the user typed in (names, notes and so on) stays as entered.
-- Number and date formats follow the language: German and Spanish show amounts like "1.234,50 €" and localized dates and month names, while English stays "€1,234.50". The currency itself never changes.
+- Number and date formats follow each country's standard, for amounts shown and amounts typed into forms: English "€1,234.50", German "1.234,50 €", Spanish "1234,50 €" (Spanish groups thousands only from five digits, "12.345,50 €"). Dates and month names follow the language too. The currency itself never changes.
 - The chosen language is remembered in the browser, like the light/dark choice.
 
 ## Not in this change
