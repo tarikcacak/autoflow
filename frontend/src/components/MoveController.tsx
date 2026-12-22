@@ -10,13 +10,21 @@ import {
   type ReactNode,
 } from "react";
 import { useForm, useWatch } from "react-hook-form";
+import { useTranslation } from "react-i18next";
 import { api } from "../lib/api";
 import { applyServerErrors, moneyIn, todayISO } from "../lib/forms";
+import { formatNumber } from "../lib/format";
 import { centsToInput, parseAmount } from "../lib/money";
 import { useAction, useCustomerOptions } from "../lib/queries";
 import { cardMoves, stageLabel } from "../lib/stages";
 import type { Actions, Car, Sale, StageKey } from "../lib/types";
-import { reserveSchema, sellSchema, type ReserveForm, type SellForm } from "../lib/validation";
+import {
+  reserveSchema,
+  sellSchema,
+  showMessage,
+  type ReserveForm,
+  type SellForm,
+} from "../lib/validation";
 import { Dialog } from "./Dialog";
 import { Field, FormError } from "./Field";
 import { MoneyInput } from "./MoneyInput";
@@ -32,7 +40,6 @@ export type MovableCar = {
 type Pending = { kind: "reserve" | "sell" | "deliver" | "cancel" | "drop"; car: MovableCar } | null;
 
 type Ctx = {
-  /** Move a car one step. Opens the right form for Reserved, Sold, Delivered and for cancelling. */
   move: (car: MovableCar, to: StageKey) => void;
   cancel: (car: MovableCar) => void;
   drop: (car: MovableCar) => void;
@@ -48,11 +55,12 @@ const MoveCtx = createContext<Ctx>({
 export const useMoves = () => useContext(MoveCtx);
 
 export function MoveController({ children }: { children: ReactNode }) {
+  const { t } = useTranslation();
   const [pending, setPending] = useState<Pending>(null);
   const plain = useAction(
     (v: { id: number; to: StageKey; label: string }) =>
       api.post<Car>(`/cars/${v.id}/move`, { to_stage: v.to }),
-    { success: (c) => `${c.make} ${c.model} moved to ${c.stage_label}.` },
+    { success: (c) => t("moves.movedTo", { car: name(c), stage: c.stage_label }) },
   );
 
   const move = useCallback(
@@ -90,9 +98,25 @@ export function MoveController({ children }: { children: ReactNode }) {
   );
 }
 
-const name = (c: MovableCar) => `${c.make} ${c.model}`;
+const CANCEL_TEXT = {
+  reservation: {
+    title: "moves.cancelReservationTitle",
+    description: "moves.cancelReservationDescription",
+    done: "moves.reservationCancelled",
+    keep: "moves.keepReservation",
+  },
+  sale: {
+    title: "moves.cancelSaleTitle",
+    description: "moves.cancelSaleDescription",
+    done: "moves.saleCancelled",
+    keep: "moves.keepSale",
+  },
+};
+
+const name = (c: Pick<MovableCar, "make" | "model">) => `${c.make} ${c.model}`;
 
 function ReserveDialog({ car, onClose }: { car: MovableCar; onClose: () => void }) {
+  const { t } = useTranslation();
   const customers = useCustomerOptions();
   const [formError, setFormError] = useState<string | null>(null);
   const {
@@ -116,7 +140,7 @@ function ReserveDialog({ car, onClose }: { car: MovableCar; onClose: () => void 
   });
   const save = useAction((body: unknown) => api.post<Car>(`/cars/${car.id}/reserve`, body), {
     quiet422: true,
-    success: `${name(car)} reserved.`,
+    success: t("moves.reserved", { car: name(car) }),
   });
   const onSubmit = handleSubmit(async (v) => {
     setFormError(null);
@@ -136,15 +160,15 @@ function ReserveDialog({ car, onClose }: { car: MovableCar; onClose: () => void 
     <Dialog
       open
       onOpenChange={(o) => !o && onClose()}
-      title={`Reserve ${name(car)}`}
-      description="A customer puts down a deposit. The car moves to Reserved when you save."
+      title={t("moves.reserveTitle", { car: name(car) })}
+      description={t("moves.reserveDescription")}
       onOpenFocus={() => setFocus("customer_id")}
     >
       <form onSubmit={onSubmit} className="flex flex-col gap-4" noValidate>
-        <Field label="Customer" error={errors.customer_id?.message}>
+        <Field label={t("common.customer")} error={errors.customer_id?.message}>
           {(id, inv) => (
             <select id={id} className="input" aria-invalid={inv} {...register("customer_id")}>
-              <option value="">Pick a customer</option>
+              <option value="">{t("common.pickCustomer")}</option>
               {customers.data?.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
@@ -154,14 +178,14 @@ function ReserveDialog({ car, onClose }: { car: MovableCar; onClose: () => void 
           )}
         </Field>
         <MoneyInput
-          label="Deposit"
+          label={t("moves.deposit")}
           amountName="deposit"
           register={register}
           watch={watch}
           errors={errors}
           setValue={setValue}
         />
-        <Field label="Reservation date" error={errors.reserved_on?.message}>
+        <Field label={t("moves.reservationDate")} error={errors.reserved_on?.message}>
           {(id, inv) => (
             <input
               id={id}
@@ -172,16 +196,16 @@ function ReserveDialog({ car, onClose }: { car: MovableCar; onClose: () => void 
             />
           )}
         </Field>
-        <Field label="Notes">
+        <Field label={t("common.notes")}>
           {(id) => <textarea id={id} className="input" rows={2} {...register("notes")} />}
         </Field>
         <FormError message={formError} />
         <div className="flex justify-end gap-2">
           <button type="button" className="btn ghost" onClick={onClose}>
-            Cancel
+            {t("common.cancel")}
           </button>
           <button type="submit" className="btn primary" disabled={isSubmitting}>
-            Reserve car
+            {t("moves.reserveSubmit")}
           </button>
         </div>
       </form>
@@ -190,6 +214,7 @@ function ReserveDialog({ car, onClose }: { car: MovableCar; onClose: () => void 
 }
 
 function SellDialog({ car, onClose }: { car: MovableCar; onClose: () => void }) {
+  const { t } = useTranslation();
   const sales = useQuery({
     queryKey: ["sales", car.id],
     queryFn: () => api.get<Sale[]>(`/cars/${car.id}/sales`),
@@ -220,7 +245,6 @@ function SellDialog({ car, onClose }: { car: MovableCar; onClose: () => void }) 
       notes: "",
     },
   });
-  // Fill in from the reservation and the asking price.
   useEffect(() => {
     const ask = detail.data?.asking_price;
     if (ask && !getValues("sale_price")) {
@@ -232,7 +256,7 @@ function SellDialog({ car, onClose }: { car: MovableCar; onClose: () => void }) 
 
   const save = useAction((body: unknown) => api.post<Car>(`/cars/${car.id}/sell`, body), {
     quiet422: true,
-    success: `${name(car)} sold.`,
+    success: t("moves.sold", { car: name(car) }),
   });
   const onSubmit = handleSubmit(async (v) => {
     setFormError(null);
@@ -253,16 +277,16 @@ function SellDialog({ car, onClose }: { car: MovableCar; onClose: () => void }) 
     <Dialog
       open
       onOpenChange={(o) => !o && onClose()}
-      title={`Sell ${name(car)}`}
+      title={t("moves.sellTitle", { car: name(car) })}
       description={
         openSale?.customer
-          ? `Reserved by ${openSale.customer.name}. The car moves to Sold when you save.`
-          : "The car moves to Sold when you save."
+          ? t("moves.reservedBy", { customer: openSale.customer.name })
+          : t("moves.sellDescription")
       }
     >
       <form onSubmit={onSubmit} className="flex flex-col gap-4" noValidate>
         <MoneyInput
-          label="Sale price, including VAT"
+          label={t("moves.salePrice")}
           amountName="sale_price"
           register={register}
           watch={watch}
@@ -270,9 +294,9 @@ function SellDialog({ car, onClose }: { car: MovableCar; onClose: () => void }) 
           setValue={setValue}
         />
         <Field
-          label={`VAT on the sale (${currency})`}
+          label={t("moves.saleVat", { currency })}
           error={errors.sale_vat?.message}
-          hint="Type the VAT amount as invoiced. Enter 0 if none, for example under the margin scheme."
+          hint={t("moves.saleVatHint")}
         >
           {(id, inv) => (
             <input
@@ -280,12 +304,12 @@ function SellDialog({ car, onClose }: { car: MovableCar; onClose: () => void }) 
               className="input mono"
               inputMode="decimal"
               aria-invalid={inv}
-              placeholder="0.00"
+              placeholder={formatNumber(0, 2)}
               {...register("sale_vat")}
             />
           )}
         </Field>
-        <Field label="Sale date" error={errors.sold_on?.message}>
+        <Field label={t("moves.saleDate")} error={errors.sold_on?.message}>
           {(id, inv) => (
             <input
               id={id}
@@ -296,16 +320,16 @@ function SellDialog({ car, onClose }: { car: MovableCar; onClose: () => void }) 
             />
           )}
         </Field>
-        <Field label="Notes">
+        <Field label={t("common.notes")}>
           {(id) => <textarea id={id} className="input" rows={2} {...register("notes")} />}
         </Field>
         <FormError message={formError} />
         <div className="flex justify-end gap-2">
           <button type="button" className="btn ghost" onClick={onClose}>
-            Cancel
+            {t("common.cancel")}
           </button>
           <button type="submit" className="btn primary" disabled={isSubmitting}>
-            Record sale
+            {t("moves.sellSubmit")}
           </button>
         </div>
       </form>
@@ -314,33 +338,34 @@ function SellDialog({ car, onClose }: { car: MovableCar; onClose: () => void }) 
 }
 
 function DeliverDialog({ car, onClose }: { car: MovableCar; onClose: () => void }) {
+  const { t } = useTranslation();
   const [date, setDate] = useState(todayISO());
   const dateInput = useRef<HTMLInputElement>(null);
   const [error, setErr] = useState<string | null>(null);
   const save = useAction((body: unknown) => api.post<Car>(`/cars/${car.id}/deliver`, body), {
     quiet422: true,
-    success: `${name(car)} delivered.`,
+    success: t("moves.delivered", { car: name(car) }),
   });
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!date) return setErr("Enter the delivery date.");
+    if (!date) return setErr("validation.deliveryDate");
     try {
       await save.mutateAsync({ delivered_on: date });
       onClose();
     } catch (er) {
-      setErr(er instanceof Error ? er.message : "Something went wrong.");
+      setErr(er instanceof Error ? er.message : t("errors.generic"));
     }
   };
   return (
     <Dialog
       open
       onOpenChange={(o) => !o && onClose()}
-      title={`Deliver ${name(car)}`}
-      description="Handed over and registered."
+      title={t("moves.deliverTitle", { car: name(car) })}
+      description={t("moves.deliverDescription")}
       onOpenFocus={() => dateInput.current?.focus()}
     >
       <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
-        <Field label="Delivery date" error={error ?? undefined}>
+        <Field label={t("moves.deliveryDate")} error={error ?? undefined}>
           {(id, inv) => (
             <input
               id={id}
@@ -355,10 +380,10 @@ function DeliverDialog({ car, onClose }: { car: MovableCar; onClose: () => void 
         </Field>
         <div className="flex justify-end gap-2">
           <button type="button" className="btn ghost" onClick={onClose}>
-            Cancel
+            {t("common.cancel")}
           </button>
           <button type="submit" className="btn primary" disabled={save.isPending}>
-            Mark delivered
+            {t("moves.deliverSubmit")}
           </button>
         </div>
       </form>
@@ -367,34 +392,36 @@ function DeliverDialog({ car, onClose }: { car: MovableCar; onClose: () => void 
 }
 
 function CancelDialog({ car, onClose }: { car: MovableCar; onClose: () => void }) {
+  const { t } = useTranslation();
   const [outcome, setOutcome] = useState<"" | "kept" | "refunded">("");
   const [note, setNote] = useState("");
   const [error, setErr] = useState<string | null>(null);
-  const what = car.stage === "reserved" ? "reservation" : "sale";
+  const isReservation = car.stage === "reserved";
+  const text = isReservation ? CANCEL_TEXT.reservation : CANCEL_TEXT.sale;
   const save = useAction((body: unknown) => api.post<Car>(`/cars/${car.id}/cancel-sale`, body), {
     quiet422: true,
-    success: `The ${what} was cancelled. ${name(car)} is listed for sale again.`,
+    success: t(text.done, { car: name(car) }),
   });
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!outcome) return setErr("Say whether the deposit was kept or refunded.");
+    if (!outcome) return setErr("validation.depositOutcome");
     try {
       await save.mutateAsync({ deposit_outcome: outcome, note: note || null });
       onClose();
     } catch (er) {
-      setErr(er instanceof Error ? er.message : "Something went wrong.");
+      setErr(er instanceof Error ? er.message : t("errors.generic"));
     }
   };
   return (
     <Dialog
       open
       onOpenChange={(o) => !o && onClose()}
-      title={`Cancel ${what}`}
-      description={`${name(car)} goes back to Listed for sale. The ${what} is kept on record as cancelled.`}
+      title={t(text.title)}
+      description={t(text.description, { car: name(car) })}
     >
       <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
         <fieldset className="field">
-          <legend className="field-label mb-2">Deposit</legend>
+          <legend className="field-label mb-2">{t("moves.deposit")}</legend>
           <div className="flex gap-2">
             {(["kept", "refunded"] as const).map((o) => (
               <label key={o} className={`chip ${outcome === o ? "on" : ""}`}>
@@ -409,33 +436,33 @@ function CancelDialog({ car, onClose }: { car: MovableCar; onClose: () => void }
                     setErr(null);
                   }}
                 />
-                {o === "kept" ? "Deposit kept" : "Deposit refunded"}
+                {o === "kept" ? t("moves.depositKept") : t("moves.depositRefunded")}
               </label>
             ))}
           </div>
           {error && (
             <span className="err" role="alert">
-              {error}
+              {showMessage(error)}
             </span>
           )}
         </fieldset>
-        <Field label="Note">
+        <Field label={t("common.note")}>
           {(id) => (
             <input
               id={id}
               className="input"
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              placeholder="Why the deal fell through"
+              placeholder={t("moves.cancelNotePlaceholder")}
             />
           )}
         </Field>
         <div className="flex justify-end gap-2">
           <button type="button" className="btn ghost" onClick={onClose}>
-            Keep the {what}
+            {t(text.keep)}
           </button>
           <button type="submit" className="btn danger" disabled={save.isPending}>
-            Cancel {what}
+            {t(text.title)}
           </button>
         </div>
       </form>
@@ -444,33 +471,34 @@ function CancelDialog({ car, onClose }: { car: MovableCar; onClose: () => void }
 }
 
 function DropDialog({ car, onClose }: { car: MovableCar; onClose: () => void }) {
+  const { t } = useTranslation();
   const [reason, setReason] = useState("");
   const reasonInput = useRef<HTMLInputElement>(null);
   const [error, setErr] = useState<string | null>(null);
   const save = useAction((body: unknown) => api.post<Car>(`/cars/${car.id}/drop`, body), {
     quiet422: true,
-    success: `${name(car)} dropped. It can still be found by search.`,
+    success: t("moves.dropped", { car: name(car) }),
   });
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!reason.trim()) return setErr("Enter a reason.");
+    if (!reason.trim()) return setErr("validation.reason");
     try {
       await save.mutateAsync({ reason });
       onClose();
     } catch (er) {
-      setErr(er instanceof Error ? er.message : "Something went wrong.");
+      setErr(er instanceof Error ? er.message : t("errors.generic"));
     }
   };
   return (
     <Dialog
       open
       onOpenChange={(o) => !o && onClose()}
-      title={`Drop ${name(car)}`}
-      description="The car won't be bought. It leaves the board and the dashboard, and can be restored later."
+      title={t("moves.dropTitle", { car: name(car) })}
+      description={t("moves.dropDescription")}
       onOpenFocus={() => reasonInput.current?.focus()}
     >
       <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
-        <Field label="Reason" error={error ?? undefined}>
+        <Field label={t("moves.reason")} error={error ?? undefined}>
           {(id, inv) => (
             <input
               id={id}
@@ -479,16 +507,16 @@ function DropDialog({ car, onClose }: { car: MovableCar; onClose: () => void }) 
               aria-invalid={inv}
               value={reason}
               onChange={(e) => setReason(e.target.value)}
-              placeholder="Accident damage in the report"
+              placeholder={t("moves.reasonPlaceholder")}
             />
           )}
         </Field>
         <div className="flex justify-end gap-2">
           <button type="button" className="btn ghost" onClick={onClose}>
-            Keep it
+            {t("common.keepIt")}
           </button>
           <button type="submit" className="btn danger" disabled={save.isPending}>
-            Drop car
+            {t("moves.dropSubmit")}
           </button>
         </div>
       </form>

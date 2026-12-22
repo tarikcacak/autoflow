@@ -7,9 +7,10 @@ from sqlalchemy import ColumnElement, or_, select
 
 from app import db
 from app.errors import Invalid
+from app.i18n import stage_label, t
 from app.money import eur, money
 from app.services.common import get_row, net_sale_eur_or_none, page, sort_items
-from app.stages import STAGE_LABEL, RuleError
+from app.stages import RuleError
 
 SUPPLIER_KINDS = ("auction", "dealer", "private")
 SUPPLIER_FIELDS = ("name", "kind", "country", "contact_name", "phone", "email", "notes")
@@ -66,11 +67,11 @@ def _supplier_values(data: dict, creating: bool) -> dict:
     values = _clean(data, SUPPLIER_FIELDS)
     errors = {}
     if (creating or "name" in values) and not values.get("name"):
-        errors["name"] = "Enter a name."
+        errors["name"] = t("Enter a name.")
     if (creating or "kind" in values) and values.get("kind") not in SUPPLIER_KINDS:
-        errors["kind"] = "Pick auction, dealer or private."
+        errors["kind"] = t("Pick auction, dealer or private.")
     if errors:
-        raise Invalid("Check the highlighted fields.", errors)
+        raise Invalid(t("Check the highlighted fields."), errors)
     return values
 
 
@@ -87,7 +88,7 @@ def list_suppliers(conn, q=None, sort=None, order="asc", page_no=1, page_size=25
 def get_supplier(conn, supplier_id):
     s = _row_out(get_row(conn, db.suppliers, supplier_id, "Supplier"), SUPPLIER_FIELDS)
     s["cars"] = [
-        {**dict(r), "stage_label": STAGE_LABEL[r["stage"]]}
+        {**dict(r), "stage_label": stage_label(r["stage"])}
         for r in conn.execute(
             select(
                 db.cars.c.id,
@@ -127,7 +128,9 @@ def update_supplier(conn, supplier_id, data, now: datetime):
 def delete_supplier(conn, supplier_id):
     s = get_row(conn, db.suppliers, supplier_id, "Supplier")
     if conn.execute(select(db.cars.c.id).where(db.cars.c.supplier_id == supplier_id)).first():
-        raise RuleError(f"{s['name']} has cars. A supplier with cars can't be deleted.", "in_use")
+        raise RuleError(
+            t("{name} has cars. A supplier with cars can't be deleted.", name=s["name"]), "in_use"
+        )
     conn.execute(db.suppliers.delete().where(db.suppliers.c.id == supplier_id))
 
 
@@ -137,7 +140,7 @@ def delete_supplier(conn, supplier_id):
 def _customer_values(data: dict, creating: bool) -> dict:
     values = _clean(data, CUSTOMER_FIELDS)
     if (creating or "name" in values) and not values.get("name"):
-        raise Invalid("Check the highlighted fields.", {"name": "Enter a name."})
+        raise Invalid(t("Check the highlighted fields."), {"name": t("Enter a name.")})
     return values
 
 
@@ -171,7 +174,7 @@ def get_customer(conn, customer_id, now: datetime):
                 "vin": r["vin"],
                 "status": r["status"],
                 "stage": r["stage"],
-                "stage_label": STAGE_LABEL[r["stage"]],
+                "stage_label": stage_label(r["stage"]),
                 "reserved_on": r["reserved_on"].isoformat() if r["reserved_on"] else None,
                 "sold_on": r["sold_on"].isoformat() if r["sold_on"] else None,
                 "sale_price": money(r["sale_price_cents"], r["sale_price_currency"]),
@@ -209,7 +212,10 @@ def delete_customer(conn, customer_id):
     )
     if used:
         raise RuleError(
-            f"{c['name']} has leads or purchases. A customer with records can't be deleted.",
+            t(
+                "{name} has leads or purchases. A customer with records can't be deleted.",
+                name=c["name"],
+            ),
             "in_use",
         )
     conn.execute(db.customers.delete().where(db.customers.c.id == customer_id))
@@ -300,18 +306,18 @@ def _lead_values(conn, data: dict, creating: bool) -> dict:
             not cid
             or not conn.execute(select(db.customers.c.id).where(db.customers.c.id == cid)).first()
         ):
-            errors["customer_id"] = "Pick a customer."
+            errors["customer_id"] = t("Pick a customer.")
     if (
         values.get("car_id")
         and not conn.execute(select(db.cars.c.id).where(db.cars.c.id == values["car_id"])).first()
     ):
-        errors["car_id"] = "Pick a car from the list."
+        errors["car_id"] = t("Pick a car from the list.")
     if creating:
         values.setdefault("status", "new")
     if "status" in values and values["status"] not in LEAD_STATUSES:
-        errors["status"] = "Pick a status."
+        errors["status"] = t("Pick a status.")
     if errors:
-        raise Invalid("Check the highlighted fields.", errors)
+        raise Invalid(t("Check the highlighted fields."), errors)
     return values
 
 

@@ -1,4 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { ApiError } from "./lib/api";
 import { Layout } from "./components/Layout";
@@ -20,7 +21,6 @@ const queryClient = new QueryClient({
     queries: {
       staleTime: 10_000,
       refetchOnWindowFocus: true,
-      // Don't retry what will fail again (not found, bad input).
       retry: (count, e) =>
         !(e instanceof ApiError && e.status >= 400 && e.status < 500) && count < 2,
     },
@@ -28,6 +28,7 @@ const queryClient = new QueryClient({
 });
 
 export function App() {
+  useTranslation();
   return (
     <QueryClientProvider client={queryClient}>
       <ToastProvider>

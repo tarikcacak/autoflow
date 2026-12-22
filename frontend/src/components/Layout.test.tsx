@@ -103,7 +103,7 @@ describe("GlobalSearch", () => {
     ];
     const { user, mock } = setup({ cars });
     await user.type(searchBox(), "vw");
-    const options = await screen.findAllByRole("option");
+    const options = within(await screen.findByRole("listbox")).getAllByRole("option");
     expect(options).toHaveLength(2);
     expect(within(options[0]).getByText("No VIN yet")).toBeInTheDocument();
     expect(within(options[1]).getByText("Dropped")).toBeInTheDocument();
@@ -121,7 +121,7 @@ describe("GlobalSearch", () => {
   it("opens a match with the mouse", async () => {
     const { user } = setup({ cars: [buildCar({ id: 5, model: "X5" })] });
     await user.type(searchBox(), "x5");
-    const option = await screen.findByRole("option");
+    const option = within(await screen.findByRole("listbox")).getByRole("option");
     await user.hover(option);
     expect(option).toHaveAttribute("aria-selected", "true");
     await user.click(option);

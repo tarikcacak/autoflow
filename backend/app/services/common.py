@@ -8,6 +8,7 @@ from sqlalchemy.engine import Connection
 
 from app import db
 from app.errors import Invalid, NotFound
+from app.i18n import t
 from app.money import MoneyError, known_currency, rate_for, to_eur_cents
 from app.stages import CarFacts
 
@@ -17,7 +18,7 @@ VIN_RE = re.compile(r"^[A-HJ-NPR-Z0-9]{17}$")
 def get_row(conn: Connection, table, row_id: int, what: str) -> dict:
     row = conn.execute(select(table).where(table.c.id == row_id)).mappings().first()
     if row is None:
-        raise NotFound(f"{what} {row_id} was not found.")
+        raise NotFound(t(f"{what} {{id}} was not found.", id=row_id))
     return dict(row)
 
 
@@ -34,13 +35,13 @@ def validate_vin(conn: Connection, vin: str | None, car_id: int | None = None) -
         return None
     if not VIN_RE.match(vin):
         raise Invalid(
-            "Check the VIN.", {"vin": "A VIN has 17 letters and digits, without I, O or Q."}
+            t("Check the VIN."), {"vin": t("A VIN has 17 letters and digits, without I, O or Q.")}
         )
     q = select(db.cars.c.id).where(db.cars.c.vin == vin, db.cars.c.status != "dropped")
     if car_id is not None:
         q = q.where(db.cars.c.id != car_id)
     if conn.execute(q).first():
-        raise Invalid("Check the VIN.", {"vin": "Another car already has this VIN."})
+        raise Invalid(t("Check the VIN."), {"vin": t("Another car already has this VIN.")})
     return vin
 
 
@@ -52,12 +53,12 @@ def money_in(
 ) -> tuple[int, str, str]:
     """Validate a money input {cents, currency, rate?}. Returns (cents, currency, rate_to_eur)."""
     if value is None:
-        raise Invalid("Enter an amount.", {field: "Enter an amount."})
+        raise Invalid(t("Enter an amount."), {field: t("Enter an amount.")})
     cents = value.get("cents")
     if cents is None:
-        raise Invalid("Enter an amount.", {field: "Enter an amount."})
+        raise Invalid(t("Enter an amount."), {field: t("Enter an amount.")})
     if cents < 0 or (cents == 0 and not allow_zero):
-        raise Invalid("Check the amount.", {field: "The amount must be more than 0."})
+        raise Invalid(t("Check the amount."), {field: t("The amount must be more than 0.")})
     try:
         currency = known_currency(value.get("currency"))
         rate = rate_for(currency, value.get("rate"))

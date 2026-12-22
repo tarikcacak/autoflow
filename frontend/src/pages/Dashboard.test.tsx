@@ -4,6 +4,7 @@ import type { Dashboard as DashboardData } from "../lib/types";
 import { buildCard, buildDashboard, buildLead, eur } from "../test/builders";
 import { buildDashboardBoard, buildStuckCard } from "../test/builders-board";
 import { apiError, mockApi } from "../test/mock-api";
+import { i18n } from "../i18n";
 import { renderWithApp } from "../test/render";
 import { Dashboard, dueLabel, greeting } from "./Dashboard";
 
@@ -69,7 +70,7 @@ describe("dueLabel", () => {
     expect(dueLabel(TODAY, TODAY)).toBe("Today");
     expect(dueLabel("2026-12-21", TODAY)).toBe("Yesterday");
     expect(dueLabel("2026-12-18", TODAY)).toBe("4 days ago");
-    expect(dueLabel("2026-12-30", TODAY)).toBe("2026-12-30");
+    expect(dueLabel("2026-12-30", TODAY)).toBe("30 Dec 2026");
   });
 });
 
@@ -85,13 +86,13 @@ describe("Dashboard", () => {
   it("shows where the cars are and opens a phase on the board", async () => {
     const { user } = renderDashboard(dashboardWithBoard());
     const shipping = await screen.findByRole("button", {
-      name: "Shipping: 1 cars, 1 stuck. Open on the board.",
+      name: "Shipping: 1 car, 1 stuck. Open on the board.",
     });
     expect(within(shipping).getByTestId("stage-count-in_transit")).toHaveTextContent(
       "In transit 1",
     );
     expect(
-      screen.getByRole("button", { name: "Buying: 1 cars. Open on the board." }),
+      screen.getByRole("button", { name: "Buying: 1 car. Open on the board." }),
     ).toBeInTheDocument();
     await user.click(shipping);
     expect(await screen.findByText("Other page")).toBeInTheDocument();
@@ -113,6 +114,25 @@ describe("Dashboard", () => {
     );
     expect(screen.getByTestId("sold-this-month")).toHaveTextContent("2 sold");
     expect(screen.getByText(/average margin 12.5%/)).toBeInTheDocument();
+  });
+
+  it("shows the money figures in German and Spanish, keeping the currency", async () => {
+    const figures = {
+      money_tied_up: eur(123_450),
+      money_tied_up_cars: 3,
+      average_margin: "12.5",
+    };
+    await i18n.changeLanguage("de");
+    const { unmount } = renderDashboard(figures);
+    expect(await screen.findByTestId("money-tied-up")).toHaveTextContent("1.234,50 €");
+    expect(screen.getByText("3 Autos von Gekauft bis Reserviert")).toBeInTheDocument();
+    expect(screen.getByText(/durchschnittliche Marge 12,5 %/)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /Wo die Autos sind/ })).toBeInTheDocument();
+    unmount();
+    await i18n.changeLanguage("es");
+    renderDashboard(figures);
+    expect(await screen.findByTestId("money-tied-up")).toHaveTextContent("1234,50 €");
+    expect(screen.getByRole("heading", { name: /Dónde están los coches/ })).toBeInTheDocument();
   });
 
   it("leaves out the margin when nothing was sold", async () => {

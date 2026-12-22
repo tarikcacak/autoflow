@@ -127,6 +127,15 @@ No Important findings. The two non-blocking ones are fixed, with tests in `backe
 
 - `docs/IMPROVE.md` is a short routine for improving the harness after each change. `AGENTS.md` says to follow it at Deploy, after the review fixes and before the merge.
 
+## Multiple languages (2026-12-22)
+
+- The app speaks English, German and Spanish. A picker in the page header (English, Deutsch, Español) changes every label at once without a reload, keeps what is typed in forms, sets `<html lang>` and is remembered per browser in localStorage (`autoflow-language`). English is the default, and the device language is not read.
+- Frontend: i18next and react-i18next, with catalogues in `frontend/src/i18n/` (`en.ts`, with `de.ts` and `es.ts` typed against it so a missing key fails tsc). Zod messages are keys, translated when shown. `lib/format.ts` formats money, numbers and dates per language (`€1,234.50`, `1.234,50 €`, `1234,50 €` / `12.345,50 €`) with a no-break space before a trailing symbol. Amount fields read amounts the language's way, and the currency never changes.
+- Backend: `app/i18n.py` reads `Accept-Language` in a middleware (English fallback), and `t()` looks up the German and Spanish text in `app/messages.py`, keyed on the English text. Every rule, validation, not-found and Pydantic field message, the stage and phase labels and the app's own timeline notes ("Moved with shipment …", "Car added", "Restored to Sourcing", including ones saved before) come back in the request's language. Notes stay stored in English.
+- Layout: the page title shrinks before the header controls wrap, so long German and Spanish subtitles wrap instead of pushing the toggle to a new row. Lane limits stay on one line.
+- Tests: 127 pytest (new `test_i18n.py`: header parsing, fallback, a scan that every `t()` message has both translations with matching placeholders, labels, API messages per language, old and new shipment notes), 408 Vitest (formatting and parsing per language, key parity across the catalogues, the picker), 19 Playwright (new `e2e/language.spec.ts`). Screenshots of the dashboard and pipeline in all three languages are in `docs/changes/multiple-languages/`.
+- Left in English on purpose: sample data and what people type (car locations, notes, cost descriptions such as "Purchase price"), and the deal-cancel note ("Reservation cancelled, deposit kept."), which the spec does not list as translated.
+
 ## Still open
 
 - Spec concern 6: the accountant should check one sample month of profit before "profit trusted" counts as met. VAT amounts are typed in, and the app does not calculate VAT.

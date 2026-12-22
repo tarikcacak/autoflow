@@ -11,6 +11,7 @@ import {
   type DragStartEvent,
 } from "@dnd-kit/core";
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { PageHeader } from "../components/Layout";
 import { Icon } from "../components/Icon";
@@ -26,11 +27,13 @@ import {
   defaultPhase,
   nextPhase,
   nextStage,
+  phaseLabel,
   stageLabel,
 } from "../lib/stages";
 import type { Board, BoardStage, Card, PhaseKey, StageKey } from "../lib/types";
 
 export function Pipeline() {
+  const { t } = useTranslation();
   const { data, error, isLoading, refetch } = useBoard();
   const [params, setParams] = useSearchParams();
   const fromUrl = params.get("phase") as PhaseKey | null;
@@ -44,10 +47,7 @@ export function Pipeline() {
 
   return (
     <>
-      <PageHeader
-        title="Pipeline"
-        sub="Pick a phase. Move a car with its button, or drag it to the next column."
-      />
+      <PageHeader title={t("pipeline.title")} sub={t("pipeline.sub")} />
       {isLoading && <Loading />}
       {error && <ErrorBox error={error} retry={refetch} />}
       {data && phase && <BoardView board={data} phase={phase} setPhase={setPhase} />}
@@ -64,6 +64,7 @@ function BoardView({
   phase: PhaseKey;
   setPhase: (p: PhaseKey) => void;
 }) {
+  const { t } = useTranslation();
   const { move } = useMoves();
   const [dragging, setDragging] = useState<Card | null>(null);
   const [mobileStage, setMobileStage] = useState<StageKey | null>(null);
@@ -89,7 +90,6 @@ function BoardView({
       const target = over.slice(5) as StageKey;
       if (canDropOn(card, target)) move(card, target);
     } else if (over.startsWith("tab:")) {
-      // From the last lane onto the next phase's tab: into that phase's first stage.
       const target = nextStage(card.stage);
       if (target && over === `tab:${np}` && card.stage === lastLane.key && canDropOn(card, target))
         move(card, target);
@@ -103,7 +103,7 @@ function BoardView({
       onDragEnd={onDragEnd}
       onDragCancel={() => setDragging(null)}
     >
-      <div className="tabs-row" role="tablist" aria-label="Phases">
+      <div className="tabs-row" role="tablist" aria-label={t("pipeline.phases")}>
         {board.phases.map((p) => (
           <PhaseTab
             key={p.key}
@@ -123,10 +123,9 @@ function BoardView({
         ))}
       </div>
 
-      {/* Phones: one lane at a time, with a stage picker. */}
       {lanes.length > 1 && (
         <label className="md:hidden field">
-          <span className="field-label">Stage</span>
+          <span className="field-label">{t("common.stage")}</span>
           <select
             className="input"
             value={shownMobile.key}
@@ -134,7 +133,7 @@ function BoardView({
           >
             {lanes.map((l) => (
               <option key={l.key} value={l.key}>
-                {l.label} ({l.count})
+                {stageLabel(l.key)} ({l.count})
               </option>
             ))}
           </select>
@@ -157,7 +156,11 @@ function BoardView({
               isLast={lane.key === lastLane.key}
               nextHint={
                 lane.key === lastLane.key && npInfo && npFirstStage
-                  ? `Next phase: ${npInfo.label} · ${npFirstStage.label} has ${npFirstStage.count} car${npFirstStage.count === 1 ? "" : "s"}`
+                  ? t("pipeline.nextHint", {
+                      phase: phaseLabel(npInfo.key),
+                      stage: stageLabel(npFirstStage.key),
+                      count: npFirstStage.count,
+                    })
                   : null
               }
             />
@@ -180,6 +183,7 @@ function PhaseTab({
   onSelect: () => void;
   dropActive: boolean;
 }) {
+  const { t } = useTranslation();
   const { setNodeRef, isOver } = useDroppable({ id: `tab:${phase.key}` });
   return (
     <button
@@ -197,11 +201,11 @@ function PhaseTab({
       data-testid={`tab-${phase.key}`}
     >
       <i className={`dot ${phase.key}`} />
-      {phase.label}
+      {phaseLabel(phase.key)}
       {phase.stuck > 0 && (
         <span
           className="badge stuck !px-[7px] !py-[1px] mono !text-[11px] !font-medium"
-          aria-label={`${phase.stuck} stuck`}
+          aria-label={t("common.stuck", { count: phase.stuck })}
         >
           {phase.stuck}
         </span>
@@ -221,9 +225,9 @@ function Lane({
   isLast: boolean;
   nextHint: string | null;
 }) {
+  const { t } = useTranslation();
   const { setNodeRef, isOver } = useDroppable({ id: `lane:${lane.key}` });
   const canDrop = !!dragging && canDropOn(dragging, lane.key);
-  // Group cars in open shipments under the shipment header.
   const groups: { ref: string | null; shipmentId: number | null; cars: Card[] }[] = [];
   for (const c of lane.cars) {
     const ref = c.shipment?.reference ?? null;
@@ -231,7 +235,6 @@ function Lane({
     if (g) g.cars.push(c);
     else groups.push({ ref, shipmentId: c.shipment?.id ?? null, cars: [c] });
   }
-  // Shipments first (largest first), then free cars, which are already sorted by most overdue.
   groups.sort((a, b) => (a.ref ? 0 : 1) - (b.ref ? 0 : 1));
   const free = groups.filter((g) => !g.ref).flatMap((g) => g.cars);
   const shipments = groups.filter((g) => g.ref);
@@ -241,16 +244,16 @@ function Lane({
       ref={setNodeRef}
       className={`lane ${canDrop ? "drop-ok" : ""}`}
       style={canDrop && isOver ? { background: "var(--selling-tint)" } : undefined}
-      aria-label={`${lane.label}, ${lane.count} cars`}
+      aria-label={t("pipeline.laneAria", { stage: stageLabel(lane.key), count: lane.count })}
       data-testid={`lane-${lane.key}`}
     >
       <div className="flex items-center gap-[10px]">
         <i className={`dot ${lane.phase}`} />
-        <b className="text-[16px] text-strong">{lane.label}</b>
+        <b className="text-[16px] text-strong">{stageLabel(lane.key)}</b>
         <span className="mono text-muted">{lane.count}</span>
-        <span className="ml-auto text-[12px] text-muted inline-flex gap-[6px] items-center">
+        <span className="ml-auto text-[12px] text-muted inline-flex gap-[6px] items-center whitespace-nowrap">
           <Icon name="clock" className="!w-[14px] !h-[14px]" />
-          {lane.limit === null ? "no limit" : `limit ${lane.limit} d`}
+          {lane.limit === null ? t("pipeline.noLimit") : t("pipeline.limit", { count: lane.limit })}
         </span>
       </div>
       {shipments.map((g) => (
@@ -267,7 +270,7 @@ function Lane({
       ))}
       {lane.count === 0 && (
         <p className="text-muted text-[13px] text-center py-4 font-serif text-[17px]">
-          No cars here.
+          {t("pipeline.noCars")}
         </p>
       )}
       {nextHint && (
@@ -293,16 +296,21 @@ function ShipmentGroup({
   stage: StageKey;
   cars: Card[];
 }) {
+  const { t } = useTranslation();
   const to = nextStage(stage)!;
   const action = useAction(() => api.post(`/shipments/${shipmentId}/move`, { to_stage: to }), {
-    success: `Shipment ${reference} moved to ${stageLabel(to)} with ${cars.length} car${cars.length === 1 ? "" : "s"}.`,
+    success: t("pipeline.shipmentMoved", {
+      reference,
+      stage: stageLabel(to),
+      count: cars.length,
+    }),
   });
   return (
     <div className="group" data-testid={`shipment-${reference}`}>
       <div className="flex items-center gap-2 text-[12px] font-semibold px-1 py-[2px] text-shipping">
         <Icon name="ship" className="!w-[14px] !h-[14px]" />
         <Link to={`/shipments/${shipmentId}`} className="plain hover:underline">
-          Shipment {reference} · {cars.length} car{cars.length === 1 ? "" : "s"}
+          {t("pipeline.shipmentGroup", { reference, count: cars.length })}
         </Link>
         {(stage === "awaiting_pickup" || stage === "in_transit") && (
           <button
@@ -310,7 +318,7 @@ function ShipmentGroup({
             onClick={() => action.mutate(undefined)}
             disabled={action.isPending}
           >
-            Mark {stageLabel(to).toLowerCase()} <Icon name="arrow" />
+            {t(`markStage.${to}`)} <Icon name="arrow" />
           </button>
         )}
       </div>
@@ -322,6 +330,7 @@ function ShipmentGroup({
 }
 
 function DraggableCard({ card }: { card: Card }) {
+  const { t } = useTranslation();
   const m = cardMoves(card);
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
     id: `car:${card.id}`,
@@ -334,7 +343,7 @@ function DraggableCard({ card }: { card: Card }) {
       {...listeners}
       {...attributes}
       role="group"
-      aria-roledescription="car card"
+      aria-roledescription={t("pipeline.cardRole")}
       className={m.next ? "cursor-grab active:cursor-grabbing touch-none" : ""}
       style={{ opacity: isDragging ? 0.4 : 1 }}
     >
@@ -344,6 +353,7 @@ function DraggableCard({ card }: { card: Card }) {
 }
 
 function CardView({ card, overlay }: { card: Card; overlay?: boolean }) {
+  const { t } = useTranslation();
   const { move, busy } = useMoves();
   const nav = useNavigate();
   const m = cardMoves(card);
@@ -362,12 +372,14 @@ function CardView({ card, overlay }: { card: Card; overlay?: boolean }) {
       </button>
       <span
         className={`mono text-[12px] text-right ${card.stuck ? "text-over" : "text-muted"}`}
-        title={card.stuck ? `${card.over} days over the limit` : undefined}
+        title={card.stuck ? t("pipeline.overLimit", { count: card.over }) : undefined}
       >
         {daysLabel(card.days, card.limit)}
       </span>
       <span className="col-span-2 flex gap-3 text-[12px] text-muted items-center flex-wrap">
-        <span className="mono text-ink">{card.vin_tail ? `…${card.vin_tail}` : "No VIN"}</span>
+        <span className="mono text-ink">
+          {card.vin_tail ? `…${card.vin_tail}` : t("common.noVin")}
+        </span>
         {card.location && (
           <span className="inline-flex gap-1 items-center">
             <Icon name="pin" className="!w-[13px] !h-[13px]" />
@@ -382,13 +394,15 @@ function CardView({ card, overlay }: { card: Card; overlay?: boolean }) {
         {m.locked ? (
           <span className="text-[12px] text-muted inline-flex gap-[6px] items-center">
             <Icon name="lock" className="!w-[13px] !h-[13px]" />
-            Moves with its shipment
+            {t("pipeline.movesWithShipment")}
           </span>
         ) : (
           <>
             {m.back ? (
               <button className="link" disabled={busy} onClick={() => move(card, m.back!.stage)}>
-                {m.back.cancel ? "Cancel reservation" : `Back to ${m.back.label}`}
+                {m.back.cancel
+                  ? t("pipeline.cancelReservation")
+                  : t("pipeline.backTo", { stage: m.back.label })}
               </button>
             ) : (
               <span />

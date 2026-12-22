@@ -1,43 +1,66 @@
 import { Bar, BarChart, Cell, ResponsiveContainer, Tooltip, XAxis } from "recharts";
+import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router-dom";
+import { translate } from "../i18n";
 import { StageBadge, StuckBadge } from "../components/Badge";
 import { PageHeader } from "../components/Layout";
 import { Empty, ErrorBox, Loading } from "../components/States";
-import { formatMoney } from "../lib/money";
+import {
+  formatDate,
+  formatDecimalText,
+  formatLongDate,
+  formatMoney,
+  formatMonth,
+} from "../lib/format";
 import { useDashboard } from "../lib/queries";
-import { STAGES } from "../lib/stages";
+import { phaseLabel, stageShort } from "../lib/stages";
 import type { Dashboard as D } from "../lib/types";
 
 const FLOW_COLUMNS = "3fr 3fr 2.3fr 1.8fr 4fr";
+const NOON = 12;
+const EVENING = 18;
+const MS_PER_DAY = 86_400_000;
 
 export function greeting(hour: number): string {
-  if (hour < 12) return "Good morning";
-  if (hour < 18) return "Good afternoon";
-  return "Good evening";
+  if (hour < NOON) return translate("dashboard.morning");
+  if (hour < EVENING) return translate("dashboard.afternoon");
+  return translate("dashboard.evening");
 }
 
 export function dueLabel(dateISO: string | null, todayISO: string): string {
   if (!dateISO) return "";
-  const days = Math.round((Date.parse(todayISO) - Date.parse(dateISO)) / 86_400_000);
-  if (days <= 0) return days === 0 ? "Today" : dateISO;
-  if (days === 1) return "Yesterday";
-  return `${days} days ago`;
+  const days = Math.round((Date.parse(todayISO) - Date.parse(dateISO)) / MS_PER_DAY);
+  if (days < 0) return formatDate(dateISO);
+  if (days === 0) return translate("dashboard.today");
+  if (days === 1) return translate("dashboard.yesterday");
+  return translate("dashboard.daysAgo", { count: days });
 }
 
+const monthRange = (months: { month: string }[]) => {
+  const first = months[0]?.month;
+  const last = months[months.length - 1]?.month;
+  return first && last
+    ? translate("dashboard.range", { from: formatMonth(first), to: formatMonth(last) })
+    : "";
+};
+
+const phaseAria = (p: { key: D["phases"][number]["key"]; count: number; stuck: number }) =>
+  translate(p.stuck ? "dashboard.phaseAriaStuck" : "dashboard.phaseAria", {
+    phase: phaseLabel(p.key),
+    count: p.count,
+    stuck: p.stuck,
+  });
+
 export function Dashboard() {
+  const { t } = useTranslation();
   const { data, error, isLoading, refetch } = useDashboard();
   const now = new Date();
-  const dateText = now.toLocaleDateString("en-GB", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
+  const dateText = formatLongDate(now);
   return (
     <>
       <PageHeader
         title={greeting(now.getHours())}
-        sub={`${dateText}${data ? ` · ${data.total_cars} cars in the pipeline` : ""}`}
+        sub={`${dateText}${data ? ` · ${t("dashboard.inPipeline", { count: data.total_cars })}` : ""}`}
       />
       {isLoading && <Loading />}
       {error && <ErrorBox error={error} retry={refetch} />}
@@ -47,21 +70,17 @@ export function Dashboard() {
 }
 
 function DashboardBody({ d }: { d: D }) {
+  const { t } = useTranslation();
   const nav = useNavigate();
   const stagesByPhase = (p: string) => d.stages.filter((s) => s.phase === p);
-  const first = d.sold_per_month[0]?.month;
-  const last = d.sold_per_month[d.sold_per_month.length - 1]?.month;
-  const range =
-    first && last
-      ? `${new Date(`${first}-01T00:00:00`).toLocaleDateString("en-GB", { month: "long", year: "numeric" })} to ${new Date(`${last}-01T00:00:00`).toLocaleDateString("en-GB", { month: "long", year: "numeric" })}`
-      : "";
+  const range = monthRange(d.sold_per_month);
 
   return (
     <>
       <section className="panel" aria-labelledby="where">
         <h2 id="where" className="panel-title">
-          Where the cars are{" "}
-          <small className="hidden sm:inline">Click a phase to open it on the board</small>
+          {t("dashboard.whereCars")}{" "}
+          <small className="hidden sm:inline">{t("dashboard.whereHint")}</small>
         </h2>
         <div
           className="grid gap-[6px] grid-cols-1 sm:grid-cols-2 lg:[grid-template-columns:var(--flow)]"
@@ -72,13 +91,13 @@ function DashboardBody({ d }: { d: D }) {
               key={p.key}
               onClick={() => nav(`/pipeline?phase=${p.key}`)}
               className={`tint-${p.key} rounded-xl p-4 flex flex-col gap-[10px] min-h-[150px] text-left cursor-pointer border-0 font-[inherit] text-ink`}
-              aria-label={`${p.label}: ${p.count} cars${p.stuck ? `, ${p.stuck} stuck` : ""}. Open on the board.`}
+              aria-label={phaseAria(p)}
               data-testid={`phase-${p.key}`}
             >
               <span
                 className={`text-[13px] font-semibold uppercase tracking-[.06em] text-${p.key}`}
               >
-                {p.label}
+                {phaseLabel(p.key)}
               </span>
               <span className="flex items-center gap-[10px]">
                 <span
@@ -92,8 +111,7 @@ function DashboardBody({ d }: { d: D }) {
               <span className="flex flex-wrap gap-x-3 gap-y-1 text-[12px] text-muted mt-auto">
                 {stagesByPhase(p.key).map((s) => (
                   <span key={s.key} data-testid={`stage-count-${s.key}`}>
-                    {STAGES.find((x) => x.key === s.key)!.short}{" "}
-                    <b className="mono font-medium text-ink">{s.count}</b>
+                    {stageShort(s.key)} <b className="mono font-medium text-ink">{s.count}</b>
                   </span>
                 ))}
               </span>
@@ -104,16 +122,16 @@ function DashboardBody({ d }: { d: D }) {
 
       <div className="grid gap-6 grid-cols-1 lg:grid-cols-3">
         <section className="panel">
-          <div className="text-muted">Money tied up</div>
+          <div className="text-muted">{t("dashboard.moneyTiedUp")}</div>
           <div className="mono text-[30px] text-strong mt-[10px] mb-1" data-testid="money-tied-up">
             {formatMoney(d.money_tied_up)}
           </div>
           <div className="text-[13px] text-muted">
-            {d.money_tied_up_cars} cars from Purchased to Reserved
+            {t("dashboard.tiedUpCars", { count: d.money_tied_up_cars })}
           </div>
         </section>
         <section className="panel">
-          <div className="text-muted">Profit this month</div>
+          <div className="text-muted">{t("dashboard.profitThisMonth")}</div>
           <div
             className="mono text-[30px] mt-[10px] mb-1"
             data-testid="profit-this-month"
@@ -123,14 +141,23 @@ function DashboardBody({ d }: { d: D }) {
           </div>
           <div className="text-[13px] text-muted">
             <b className="font-semibold text-green-text" data-testid="sold-this-month">
-              {d.sold_this_month} sold
+              {t("dashboard.sold", { count: d.sold_this_month })}
             </b>
-            {d.average_margin !== null && <> · average margin {d.average_margin}%</>}
+            {d.average_margin !== null && (
+              <>
+                {" "}
+                · {t("dashboard.averageMargin", { margin: formatDecimalText(d.average_margin) })}
+              </>
+            )}
           </div>
         </section>
         <section className="panel">
-          <div className="text-muted">Sold per month</div>
-          <div className="h-[36px] mt-3" aria-label={`Cars sold per month, ${range}`} role="img">
+          <div className="text-muted">{t("dashboard.soldPerMonth")}</div>
+          <div
+            className="h-[36px] mt-3"
+            aria-label={t("dashboard.soldPerMonthAria", { range })}
+            role="img"
+          >
             <ResponsiveContainer width="100%" height="100%">
               <BarChart
                 data={d.sold_per_month}
@@ -147,13 +174,8 @@ function DashboardBody({ d }: { d: D }) {
                     color: "var(--ink)",
                     boxShadow: "0 4px 16px rgb(7 59 76 / 15%)",
                   }}
-                  labelFormatter={(m) =>
-                    new Date(`${m}-01T00:00:00`).toLocaleDateString("en-GB", {
-                      month: "long",
-                      year: "numeric",
-                    })
-                  }
-                  formatter={(v) => [`${v} sold`, ""]}
+                  labelFormatter={(m) => formatMonth(String(m))}
+                  formatter={(v) => [t("dashboard.sold", { count: Number(v) }), ""]}
                   separator=""
                 />
                 <Bar
@@ -183,10 +205,11 @@ function DashboardBody({ d }: { d: D }) {
       <div className="grid gap-6 grid-cols-1 lg:[grid-template-columns:1.6fr_1fr]">
         <section className="panel" aria-labelledby="stuck-h">
           <h2 id="stuck-h" className="panel-title">
-            Stuck cars <small>{d.stuck_total} over their stage limit</small>
+            {t("dashboard.stuckCars")}{" "}
+            <small>{t("dashboard.overLimit", { count: d.stuck_total })}</small>
           </h2>
           {d.stuck.length === 0 ? (
-            <Empty>Nothing is stuck. Every car is within its stage limit.</Empty>
+            <Empty>{t("dashboard.nothingStuck")}</Empty>
           ) : (
             <div className="grid gap-3 grid-cols-1 sm:grid-cols-2" data-testid="stuck-list">
               {d.stuck.map((c) => (
@@ -200,11 +223,14 @@ function DashboardBody({ d }: { d: D }) {
                   <span className="font-semibold text-strong">
                     {c.make} {c.model}
                   </span>
-                  <span className="mono font-medium text-right text-over">+{c.over} d</span>
+                  <span className="mono font-medium text-right text-over">
+                    {t("dashboard.overDays", { count: c.over })}
+                  </span>
                   <span className="col-span-2 text-[12px] text-muted flex gap-2 items-center">
                     <StageBadge stage={c.stage} />
                     <span className="min-w-0">
-                      {c.days} of {c.limit} days{c.location ? ` · ${c.location}` : ""}
+                      {t("dashboard.daysOfLimit", { days: c.days, limit: c.limit })}
+                      {c.location ? ` · ${c.location}` : ""}
                     </span>
                   </span>
                 </Link>
@@ -214,10 +240,10 @@ function DashboardBody({ d }: { d: D }) {
         </section>
         <section className="panel" aria-labelledby="fu-h">
           <h2 id="fu-h" className="panel-title">
-            Follow-ups due <small>{d.follow_ups.length}</small>
+            {t("dashboard.followUps")} <small>{d.follow_ups.length}</small>
           </h2>
           {d.follow_ups.length === 0 ? (
-            <Empty>No follow-ups due today.</Empty>
+            <Empty>{t("dashboard.noFollowUps")}</Empty>
           ) : (
             <div className="flex flex-col gap-1">
               {d.follow_ups.map((f, i) => (

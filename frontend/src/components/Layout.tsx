@@ -1,6 +1,8 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { LANGUAGES, currentLanguage, isLanguage, setLanguage } from "../i18n";
 import { api } from "../lib/api";
 import { useDashboard } from "../lib/queries";
 import { APP_NAME } from "../lib/stages";
@@ -11,13 +13,13 @@ import { StageBadge } from "./Badge";
 import { Icon } from "./Icon";
 
 const NAV: [string, string, string][] = [
-  ["/", "dashboard", "Dashboard"],
-  ["/inventory", "inventory", "Inventory"],
-  ["/pipeline", "pipeline", "Pipeline"],
-  ["/shipments", "ship", "Shipments"],
-  ["/customers", "customers", "Customers"],
-  ["/leads", "leads", "Leads"],
-  ["/suppliers", "suppliers", "Suppliers"],
+  ["/", "dashboard", "nav.dashboard"],
+  ["/inventory", "inventory", "nav.inventory"],
+  ["/pipeline", "pipeline", "nav.pipeline"],
+  ["/shipments", "ship", "nav.shipments"],
+  ["/customers", "customers", "nav.customers"],
+  ["/leads", "leads", "nav.leads"],
+  ["/suppliers", "suppliers", "nav.suppliers"],
 ];
 
 const SEARCH_RESULTS_ID = "search-results";
@@ -60,6 +62,7 @@ function Logo() {
 }
 
 function Sidebar({ open, onToggle }: { open: boolean; onToggle: () => void }) {
+  const { t } = useTranslation();
   const dash = useDashboard();
   const stuck = dash.data?.stuck_total ?? 0;
   const links = (
@@ -72,9 +75,9 @@ function Sidebar({ open, onToggle }: { open: boolean; onToggle: () => void }) {
           className={({ isActive }) => `side-nav ${isActive ? "active" : ""}`}
         >
           <Icon name={icon} />
-          {label}
+          {t(label)}
           {to === "/" && stuck > 0 && (
-            <span className="cnt" aria-label={`${stuck} stuck cars`}>
+            <span className="cnt" aria-label={t("nav.stuckCars", { count: stuck })}>
               {stuck}
             </span>
           )}
@@ -85,7 +88,7 @@ function Sidebar({ open, onToggle }: { open: boolean; onToggle: () => void }) {
   const settings = (
     <NavLink to="/settings" className={({ isActive }) => `side-nav ${isActive ? "active" : ""}`}>
       <Icon name="settings" />
-      Settings
+      {t("nav.settings")}
     </NavLink>
   );
   return (
@@ -98,7 +101,7 @@ function Sidebar({ open, onToggle }: { open: boolean; onToggle: () => void }) {
         <div className="px-[10px] pb-[26px]">
           <Logo />
         </div>
-        <nav className="flex flex-col gap-[2px]" aria-label="Main">
+        <nav className="flex flex-col gap-[2px]" aria-label={t("nav.main")}>
           {links}
         </nav>
         <div className="flex-1" />
@@ -113,14 +116,14 @@ function Sidebar({ open, onToggle }: { open: boolean; onToggle: () => void }) {
             style={{ background: "rgb(205 216 219 / 10%)", color: "#fff" }}
             onClick={onToggle}
             aria-expanded={open}
-            aria-label="Menu"
+            aria-label={t("nav.menu")}
           >
             <Icon name={open ? "x" : "menu"} />
             {stuck > 0 && !open && <span className="badge stuck !px-2 !py-0">{stuck}</span>}
           </button>
         </div>
         {open && (
-          <nav className="flex flex-col gap-[2px] px-3 pb-3" aria-label="Main">
+          <nav className="flex flex-col gap-[2px] px-3 pb-3" aria-label={t("nav.main")}>
             {links}
             {settings}
           </nav>
@@ -139,29 +142,62 @@ export function PageHeader({
   sub?: ReactNode;
   actions?: ReactNode;
 }) {
+  const { t } = useTranslation();
   const addCar = useAddCar();
   return (
     <header className="flex flex-wrap items-center gap-3 md:gap-[14px]">
-      <div className="min-w-0 mr-auto">
+      <div className="page-title">
         <h1 className="text-[24px] font-semibold text-strong leading-tight">{title}</h1>
         {sub && <div className="text-muted mt-[2px]">{sub}</div>}
       </div>
       {actions}
       <GlobalSearch />
+      <LanguagePicker />
       <ThemeToggle />
       <button className="btn primary" onClick={addCar}>
         <Icon name="plus" />
-        Add car
+        {t("header.addCar")}
       </button>
     </header>
   );
 }
 
+export function LanguagePicker() {
+  const { t } = useTranslation();
+  const queryClient = useQueryClient();
+  const change = async (value: string) => {
+    if (!isLanguage(value)) return;
+    await setLanguage(value);
+    await queryClient.invalidateQueries();
+  };
+  return (
+    <div className="language-picker">
+      <select
+        className="input"
+        value={currentLanguage()}
+        onChange={(e) => void change(e.target.value)}
+        aria-label={t("language.label")}
+        title={t("language.label")}
+        data-testid="language-picker"
+      >
+        {LANGUAGES.map((l) => (
+          <option key={l.code} value={l.code} lang={l.code}>
+            {l.name}
+          </option>
+        ))}
+      </select>
+      <Icon name="chevron" className="language-picker-arrow" />
+    </div>
+  );
+}
+
 export function ThemeToggle() {
+  const { t } = useTranslation();
   const [theme, setTheme] = useState<Theme>(() =>
     document.documentElement.classList.contains("dark") ? "dark" : initialTheme(),
   );
   const next: Theme = theme === "dark" ? "light" : "dark";
+  const label = next === "dark" ? t("header.switchToDark") : t("header.switchToLight");
   return (
     <button
       className="w-10 h-10 rounded-[10px] grid place-items-center text-ink"
@@ -170,8 +206,8 @@ export function ThemeToggle() {
         applyTheme(next);
         setTheme(next);
       }}
-      aria-label={`Switch to ${next} mode`}
-      title={`Switch to ${next} mode`}
+      aria-label={label}
+      title={label}
       data-theme={theme}
     >
       <Icon name={theme === "dark" ? "sun" : "moon"} />
@@ -181,6 +217,7 @@ export function ThemeToggle() {
 
 /** Search by VIN, make or model. Enter opens the first match: two interactions from any page. */
 function GlobalSearch() {
+  const { t } = useTranslation();
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
@@ -218,8 +255,8 @@ function GlobalSearch() {
         <Icon name="search" />
         <input
           className="bg-transparent border-0 outline-none flex-1 min-w-0 text-ink placeholder:text-muted"
-          placeholder="Search VIN, make or model"
-          aria-label="Search cars by VIN, make or model"
+          placeholder={t("header.searchPlaceholder")}
+          aria-label={t("header.searchLabel")}
           role="combobox"
           aria-expanded={open && items.length > 0}
           aria-controls={SEARCH_RESULTS_ID}
@@ -252,7 +289,7 @@ function GlobalSearch() {
           className="menu absolute left-0 right-0 top-[calc(100%+6px)]"
         >
           {items.length === 0 && !results.isFetching && (
-            <div className="px-3 py-2 text-muted text-[13px]">No cars match “{term}”.</div>
+            <div className="px-3 py-2 text-muted text-[13px]">{t("header.noMatch", { term })}</div>
           )}
           {items.map((c, i) => (
             <div
@@ -273,10 +310,10 @@ function GlobalSearch() {
                 <div className="font-semibold text-strong truncate">
                   {c.make} {c.model} <span className="text-muted font-normal">{c.year}</span>
                 </div>
-                <div className="mono text-[12px] text-muted">{c.vin ?? "No VIN yet"}</div>
+                <div className="mono text-[12px] text-muted">{c.vin ?? t("common.noVinYet")}</div>
               </div>
               {c.status === "dropped" ? (
-                <span className="badge neutral">Dropped</span>
+                <span className="badge neutral">{t("common.dropped")}</span>
               ) : (
                 <StageBadge stage={c.stage} short />
               )}

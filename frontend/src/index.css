@@ -387,6 +387,37 @@ p {
   select.input {
     appearance: auto;
   }
+  .page-title {
+    flex: 1 1 0;
+    min-width: min(100%, 18rem);
+  }
+
+  /* A drawn chevron, so the arrow sits inside the box with the same 12px inset as the text. */
+  .language-picker {
+    position: relative;
+    flex: none;
+  }
+  .language-picker select.input {
+    appearance: none;
+    width: auto;
+    padding-right: 36px;
+    background: var(--panel);
+    box-shadow: var(--shadow);
+    cursor: pointer;
+  }
+  .language-picker select.input:focus {
+    box-shadow: inset 0 0 0 2px var(--focus);
+  }
+  svg.language-picker-arrow {
+    position: absolute;
+    right: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 16px;
+    height: 16px;
+    color: var(--muted);
+    pointer-events: none;
+  }
 
   /* Tables: rows separated by alternating tints, no lines. */
   .table {

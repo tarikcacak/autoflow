@@ -1,5 +1,6 @@
 import * as D from "@radix-ui/react-dialog";
 import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import { Icon } from "./Icon";
 
 export function Dialog({
@@ -19,6 +20,7 @@ export function Dialog({
   wide?: boolean;
   onOpenFocus?: () => void;
 }) {
+  const { t } = useTranslation();
   const focusOnOpen = (event: Event) => {
     if (!onOpenFocus) return;
     event.preventDefault();
@@ -43,7 +45,7 @@ export function Dialog({
                 <D.Description className="sr-only">{title}</D.Description>
               )}
             </div>
-            <D.Close className="btn ghost small" aria-label="Close">
+            <D.Close className="btn ghost small" aria-label={t("common.close")}>
               <Icon name="x" />
             </D.Close>
           </div>

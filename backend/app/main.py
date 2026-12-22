@@ -15,6 +15,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from app import config, migrate
 from app.db import make_engine
 from app.errors import Invalid, NotFound
+from app.i18n import DEFAULT_LANGUAGE, LanguageMiddleware, current_language, t
 from app.routes import (
     cars,
     costs,
@@ -46,6 +47,17 @@ def _hostname(value: str) -> str | None:
         return urlsplit(value if "//" in value else f"//{value}").hostname
     except ValueError:
         return None
+
+
+MISSING_ERROR = "missing"
+
+
+def _field_message(err: dict) -> str:
+    if current_language() == DEFAULT_LANGUAGE:
+        return err["msg"]
+    if err["type"] == MISSING_ERROR:
+        return t("This field is required.")
+    return t("Check this value.")
 
 
 def _field_name(loc) -> str:
@@ -99,11 +111,11 @@ def _add_same_machine_guard(app: FastAPI) -> None:
         host = _hostname(request.headers.get("host", ""))
         if host not in allowed:
             return _error(
-                400, "bad_host", "AutoFlow only answers requests addressed to this machine."
+                400, "bad_host", t("AutoFlow only answers requests addressed to this machine.")
             )
         # 2. A change must come from a page on an allowed host, not from a form or upload on another site.
         if request.method not in SAFE_METHODS and _is_cross_site(request, allowed):
-            return _error(403, "cross_site", "Changes can only be made from AutoFlow itself.")
+            return _error(403, "cross_site", t("Changes can only be made from AutoFlow itself."))
         return await call_next(request)
 
 
@@ -122,8 +134,8 @@ def _add_error_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(RequestValidationError)
     async def _validation(_: Request, e: RequestValidationError):
-        fields = {_field_name(err["loc"]): err["msg"] for err in e.errors()}
-        return _error(422, "invalid", "Check the highlighted fields.", fields)
+        fields = {_field_name(err["loc"]): _field_message(err) for err in e.errors()}
+        return _error(422, "invalid", t("Check the highlighted fields."), fields)
 
     @app.exception_handler(StarletteHTTPException)
     async def _http(_: Request, e: StarletteHTTPException):
@@ -148,7 +160,7 @@ def _add_frontend(app: FastAPI) -> None:
     @app.get("/{path:path}", include_in_schema=False)
     def spa(path: str):
         if path.startswith("api/"):
-            return _error(404, "not_found", "No such API endpoint.")
+            return _error(404, "not_found", t("No such API endpoint."))
         target = (dist / path).resolve()
         if path and target.is_file() and dist.resolve() in target.parents:
             return FileResponse(target)
@@ -170,6 +182,7 @@ def create_app(
     _add_error_handlers(app)
     _add_routes(app)
     _add_frontend(app)
+    app.add_middleware(LanguageMiddleware)
     return app
 
 

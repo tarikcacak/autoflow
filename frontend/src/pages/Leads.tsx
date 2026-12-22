@@ -1,33 +1,34 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { Icon } from "../components/Icon";
 import { PageHeader } from "../components/Layout";
 import { SimpleList } from "../components/SimpleList";
+import { formatDate } from "../lib/format";
 import type { Lead } from "../lib/types";
-import { LeadDialog } from "./CarDetail";
-
-const STATUSES = ["new", "contacted", "viewing", "negotiating", "won", "lost"];
+import { LEAD_STATUSES, LeadDialog, leadStatusLabel } from "./CarDetail";
 
 export function Leads() {
+  const { t } = useTranslation();
   const [status, setStatus] = useState("");
   const [overdue, setOverdue] = useState(false);
   const [editing, setEditing] = useState<Lead | "new" | null>(null);
   return (
     <>
       <PageHeader
-        title="Leads"
-        sub="Who is interested in which car, and when to follow up"
+        title={t("leads.title")}
+        sub={t("leads.sub")}
         actions={
           <button className="btn ghost" onClick={() => setEditing("new")}>
             <Icon name="plus" />
-            Add lead
+            {t("leads.add")}
           </button>
         }
       />
       <SimpleList<Lead>
         path="/leads"
-        searchLabel="Customer or note"
-        empty="No leads match."
+        searchLabel={t("leads.searchPlaceholder")}
+        empty={t("leads.empty")}
         defaultSort="follow_up_on"
         extraParams={{ status: status || undefined, overdue: overdue || undefined }}
         toolbar={
@@ -36,12 +37,12 @@ export function Leads() {
               className="input !w-[160px]"
               value={status}
               onChange={(e) => setStatus(e.target.value)}
-              aria-label="Status"
+              aria-label={t("common.status")}
             >
-              <option value="">Any status</option>
-              {STATUSES.map((s) => (
+              <option value="">{t("leads.anyStatus")}</option>
+              {LEAD_STATUSES.map((s) => (
                 <option key={s} value={s}>
-                  {s[0].toUpperCase() + s.slice(1)}
+                  {leadStatusLabel(s)}
                 </option>
               ))}
             </select>
@@ -50,14 +51,14 @@ export function Leads() {
               aria-pressed={overdue}
               onClick={() => setOverdue(!overdue)}
             >
-              Overdue only
+              {t("leads.overdueOnly")}
             </button>
           </div>
         }
         columns={[
           {
             key: "customer",
-            label: "Customer",
+            label: t("common.customer"),
             render: (l) => (
               <Link
                 className="ink-link"
@@ -70,7 +71,7 @@ export function Leads() {
           },
           {
             key: "car",
-            label: "Car",
+            label: t("common.car"),
             render: (l) =>
               l.car ? (
                 <Link
@@ -81,33 +82,38 @@ export function Leads() {
                   {l.car.label}
                 </Link>
               ) : (
-                <span className="text-muted">Any</span>
+                <span className="text-muted">{t("leads.anyCar")}</span>
               ),
           },
           {
             key: "status",
-            label: "Status",
+            label: t("common.status"),
             sort: "status",
-            render: (l) => <span className="badge neutral">{l.status}</span>,
+            render: (l) => <span className="badge neutral">{leadStatusLabel(l.status)}</span>,
           },
           {
             key: "follow",
-            label: "Follow up",
+            label: t("leads.followUp"),
             sort: "follow_up_on",
             render: (l) => (
               <span className={`mono ${l.overdue ? "text-over font-medium" : ""}`}>
-                {l.follow_up_on ?? "—"}
-                {l.overdue ? " · overdue" : l.due ? " · today" : ""}
+                {formatDate(l.follow_up_on)}
+                {l.overdue ? ` · ${t("leads.overdue")}` : l.due ? ` · ${t("leads.today")}` : ""}
               </span>
             ),
           },
-          { key: "notes", label: "Notes", render: (l) => l.notes ?? "", phoneHidden: true },
+          {
+            key: "notes",
+            label: t("common.notes"),
+            render: (l) => l.notes ?? "",
+            phoneHidden: true,
+          },
           {
             key: "edit",
             label: "",
             render: (l) => (
               <button className="link" onClick={() => setEditing(l)}>
-                Edit
+                {t("common.edit")}
               </button>
             ),
           },

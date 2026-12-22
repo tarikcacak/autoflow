@@ -1,32 +1,10 @@
-import type { Currency, Money } from "./types";
+import { numberStyle } from "./format";
+import type { Currency } from "./types";
 
-const grouped = new Intl.NumberFormat("en-US", {
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2,
-});
+export { formatMoney } from "./format";
 
-/** €1,234.50 · 1,234.50 KM · $1,234.50. Money is always shown with its currency. */
-export function formatMoney(m: Money | null | undefined, opts: { whole?: boolean } = {}): string {
-  if (!m) return "—";
-  const negative = m.cents < 0;
-  const abs = Math.abs(m.cents);
-  let num = grouped.format(abs / 100);
-  if (opts.whole)
-    num = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 }).format(
-      Math.round(abs / 100),
-    );
-  const sign = negative ? "−" : "";
-  switch (m.currency) {
-    case "EUR":
-      return `${sign}€${num}`;
-    case "USD":
-      return `${sign}$${num}`;
-    case "BAM":
-      return `${sign}${num} KM`;
-    default:
-      return `${sign}${num} ${m.currency}`;
-  }
-}
+const CENTS_PER_UNIT = 100;
+const MAX_DECIMALS = 2;
 
 export const CURRENCIES: { key: Currency; label: string }[] = [
   { key: "EUR", label: "EUR €" },
@@ -34,21 +12,42 @@ export const CURRENCIES: { key: Currency; label: string }[] = [
   { key: "USD", label: "USD $" },
 ];
 
-/** "1,234.50" or "1234,5" -> 123450 cents. Returns null when it isn't a valid amount. */
+const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+function amountPatterns() {
+  const { group, decimal } = numberStyle();
+  const g = escapeRegex(group);
+  const d = escapeRegex(decimal);
+  const fraction = `(${d}\\d{1,${MAX_DECIMALS}})?`;
+  return {
+    grouped: new RegExp(`^\\d{1,3}(${g}\\d{3})+${fraction}$`),
+    plain: new RegExp(`^\\d+${fraction}$`),
+  };
+}
+
+function toCents(normalized: string): number {
+  const [whole, frac = ""] = normalized.split(".");
+  return Number(whole) * CENTS_PER_UNIT + Number(frac.padEnd(MAX_DECIMALS, "0"));
+}
+
 export function parseAmount(text: string): number | null {
   const t = text.trim().replace(/\s/g, "");
   if (!t) return null;
-  // Accept "1,234.56", "1234.56", "1234,56" and "1.234,56".
-  let normalized = t;
-  if (/^\d{1,3}(\.\d{3})+(,\d{1,2})?$/.test(t)) normalized = t.replace(/\./g, "").replace(",", ".");
-  else if (/^\d+(,\d{1,2})$/.test(t)) normalized = t.replace(",", ".");
-  else normalized = t.replace(/,/g, "");
-  if (!/^\d+(\.\d{1,2})?$/.test(normalized)) return null;
-  const [whole, frac = ""] = normalized.split(".");
-  return Number(whole) * 100 + Number((frac + "00").slice(0, 2));
+  const { grouped, plain } = amountPatterns();
+  if (!grouped.test(t) && !plain.test(t)) return null;
+  const { group, decimal } = numberStyle();
+  return toCents(t.split(group).join("").replace(decimal, "."));
 }
 
 export function centsToInput(cents: number | null | undefined): string {
   if (cents === null || cents === undefined) return "";
-  return (cents / 100).toFixed(2);
+  return (cents / CENTS_PER_UNIT).toFixed(MAX_DECIMALS).replace(".", numberStyle().decimal);
+}
+
+export function normalizeRate(text: string): string {
+  return text.trim().replace(",", ".");
+}
+
+export function rateToInput(rate: string | null | undefined): string {
+  return rate ? rate.replace(".", numberStyle().decimal) : "";
 }

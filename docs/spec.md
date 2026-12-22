@@ -30,7 +30,7 @@ Everyone sees everything: there is no sign-in yet.
 ## Constraints
 
 - **Runs locally and offline.** It runs on one office machine and does not depend on the internet or any outside service.
-- **English only.** All labels and messages are in English.
+- **English, German and Spanish.** Every label and message is available in all three languages. English is the default, and the user picks the language in the page header (see §5 → Language).
 
 ## What success looks like
 
@@ -71,6 +71,7 @@ These shape the whole product. Each one is settled and the rest of this spec fol
 8. **VIN is optional while a car is being sourced.** A listing may not show the VIN. It is required before a car can move to Purchased. It must be 17 characters (no I, O or Q) and unique across all cars that have not been dropped.
 9. **The product is called AutoFlow.** The name sits in a single constant in the frontend.
 10. **A kept deposit is not profit.** When a deal is cancelled and the deposit is kept, it is recorded on the cancelled sale and shown on the car's timeline. It is left out of car profit and the dashboard profit total.
+11. **The language is a choice made in each browser, and it changes only words and formats.** It is kept in the browser's localStorage, not in the database, so two people on different browsers can each use their own language. Changing it never changes stored data, the currency of any amount, or where anything sits on the page.
 
 ---
 
@@ -91,7 +92,10 @@ Not part of the product today:
 - Accounting or tax reporting beyond per-car costs and profit
 - Importing the company's existing spreadsheets
 - Live exchange rates from an outside service
-- Languages other than English
+- Languages other than English, German and Spanish
+- Picking the language from the device or browser settings
+- Translating data people type in, such as names, notes, descriptions and drop reasons. The sample data's text is data too, so it stays in English.
+- Translating the terminal output of `npm run seed` and `npm run backup`
 
 ---
 
@@ -101,21 +105,23 @@ Not part of the product today:
 
 Every car is always in exactly one stage. The stages, in order:
 
-| # | Key | Label | Phase |
-|---|-----|-------|-------|
-| 1 | `sourcing` | Sourcing | Buying |
-| 2 | `purchased` | Purchased | Buying |
-| 3 | `paid` | Paid | Buying |
-| 4 | `awaiting_pickup` | Awaiting pickup | Shipping |
-| 5 | `in_transit` | In transit | Shipping |
-| 6 | `arrived` | Arrived | Shipping |
-| 7 | `customs` | Customs clearance | Clearing |
-| 8 | `inspection` | Inspection / homologation | Clearing |
-| 9 | `reconditioning` | Reconditioning | Preparing |
-| 10 | `listed` | Listed for sale | Selling |
-| 11 | `reserved` | Reserved | Selling |
-| 12 | `sold` | Sold | Selling |
-| 13 | `delivered` | Delivered | Selling |
+| # | Key | Label | German | Spanish | Phase |
+|---|-----|-------|--------|---------|-------|
+| 1 | `sourcing` | Sourcing | Beschaffung | Búsqueda | Buying |
+| 2 | `purchased` | Purchased | Gekauft | Comprado | Buying |
+| 3 | `paid` | Paid | Bezahlt | Pagado | Buying |
+| 4 | `awaiting_pickup` | Awaiting pickup | Wartet auf Abholung | Pendiente de recogida | Shipping |
+| 5 | `in_transit` | In transit | Unterwegs | En tránsito | Shipping |
+| 6 | `arrived` | Arrived | Angekommen | Recibido | Shipping |
+| 7 | `customs` | Customs clearance | Zollabfertigung | Despacho de aduanas | Clearing |
+| 8 | `inspection` | Inspection / homologation | Prüfung / Homologation | Inspección / homologación | Clearing |
+| 9 | `reconditioning` | Reconditioning | Aufbereitung | Reacondicionamiento | Preparing |
+| 10 | `listed` | Listed for sale | Zum Verkauf | En venta | Selling |
+| 11 | `reserved` | Reserved | Reserviert | Reservado | Selling |
+| 12 | `sold` | Sold | Verkauft | Vendido | Selling |
+| 13 | `delivered` | Delivered | Ausgeliefert | Entregado | Selling |
+
+The phases are Buying (Einkauf, Compra), Shipping (Transport, Transporte), Clearing (Verzollung, Aduana), Preparing (Vorbereitung, Preparación) and Selling (Verkauf, Venta). The keys never change with the language. Only the labels shown on screen do.
 
 `dropped` is a separate status. It is only reachable from Sourcing. Dropped cars leave the board and the dashboard but can still be found by search. They are archived, not deleted.
 
@@ -144,7 +150,7 @@ The backend enforces all of these rules. The frontend only offers moves that are
 - A shipment groups several cars into one truck or container load, with carrier, tracking number, departure and arrival dates.
 - A shipment's stage is one of Awaiting pickup, In transit or Arrived.
 - A car can be added to a shipment only if its stage equals the shipment's stage and the shipment has not arrived. A car belongs to at most one open shipment.
-- When a shipment moves one step forward or back, all of its cars move with it in one transaction. Each car gets a stage event with the note "Moved with shipment {reference}".
+- When a shipment moves one step forward or back, all of its cars move with it in one transaction. Each car gets a stage event with the note "Moved with shipment {reference}". The app writes this note itself, so it is shown in the picked language ("Mit Sendung {reference} bewegt", "Movido con el envío {reference}"), and that includes notes saved before languages were added. The notes "Car added" and "Restored to Sourcing" are shown in the picked language too. Notes are stored in English, and notes people type on a move stay as they were typed.
 - Once a shipment has arrived, its cars are no longer locked and move on their own. The shipment can't move back from Arrived if any of its cars has moved past Arrived.
 - Removing a car from a shipment leaves the car's stage unchanged.
 
@@ -168,7 +174,17 @@ The backend enforces all of these rules. The frontend only offers moves that are
 - **Profit (EUR)** = net sale − landed cost. **Margin** = profit ÷ net sale, shown to one decimal place. Profit exists only for cars in Sold or Delivered.
 - **Money tied up** = the total landed cost of every car from Purchased through Reserved that has not been dropped.
 - **Profit this month** = the total profit of sales whose `sold_on` date falls in the current calendar month, in the machine's local timezone.
-- Every money value goes over the API as `{ "cents": 123450, "currency": "EUR" }`. The frontend formats it as `€1,234.50` / `1,234.50 KM` / `$1,234.50`, always with the currency.
+- Every money value goes over the API as `{ "cents": 123450, "currency": "EUR" }`. The frontend formats it in the chosen language, always with the amount's own currency:
+
+  | Language | EUR | BAM | USD |
+  |----------|-----|-----|-----|
+  | English | `€1,234.50` · `€12,345.50` | `1,234.50 KM` | `$1,234.50` |
+  | German | `1.234,50 €` · `12.345,50 €` | `1.234,50 KM` | `1.234,50 $` |
+  | Spanish | `1234,50 €` · `12.345,50 €` | `1234,50 KM` | `1234,50 US$` |
+
+  Each language follows its own country's standard. Spanish groups thousands only from five digits up, so four-digit amounts have no dot.
+
+  Amount fields in forms take amounts written the same way: `1234.50` or `1,234.50` in English, `1234,50` or `1.234,50` in German, and `1234,50` or `12.345,50` in Spanish. In German and Spanish the comma is the decimal separator and the dot only groups thousands, so `1.234` means one thousand two hundred and thirty-four. In English the dot is the decimal point and the comma only groups thousands, so `12500,5` is not accepted. Rates such as the USD rate take a dot or a comma as the decimal point in every language. The value sent to the API is the same in every language. The language never converts an amount into another currency.
 - All totals are worked out by the backend. No total is stored or typed in.
 
 ### 2.6 Sales
@@ -202,7 +218,7 @@ Uploaded files are saved under `data/uploads/{car_id}/` with random names. Each 
 
 ## 4. API
 
-The API is JSON under `/api`. Errors look like `{ "error": { "code", "message", "fields"? } }`. Rule violations return `409` and validation errors return `422`. List endpoints accept `page`, `page_size` (default 25), `sort` and `order`, and return `{ items, total }`.
+The API is JSON under `/api`. Errors look like `{ "error": { "code", "message", "fields"? } }`. Rule violations return `409` and validation errors return `422`. The frontend sends the chosen language with every request in the `Accept-Language` header (`en`, `de` or `es`). The backend writes error messages, field messages and stage labels in that language, and falls back to English when the header is missing or names another language. Error `code`s, stage keys and every other value stay the same in every language. List endpoints accept `page`, `page_size` (default 25), `sort` and `order`, and return `{ items, total }`.
 
 | Area | Endpoints |
 |------|-----------|
@@ -232,12 +248,21 @@ The layout follows **Mockup B, "Phases"** (`docs/mockups/autoflow-final.html`). 
 
 - **Brand mark:** at the top of the sidebar, a car icon in a 32 px Sea Green rounded square (9 px radius) with a Midnight line icon, followed by the word **AutoFlow** in Instrument Sans 700. There is no letter mark and no gradient.
 - **Sidebar** on the left with: Dashboard, Inventory, Pipeline, Shipments, Customers, Leads, Suppliers and, at the bottom, Settings. The Dashboard item carries a Raspberry badge with the number of stuck cars. On phones the sidebar collapses into a top bar with a menu button.
-- **Page header:** the page title and a one-line summary on the left. On the right are the global search (VIN, make or model, which jumps straight to a car), the light/dark toggle and **Add car**.
+- **Page header:** the page title and a one-line summary on the left. On the right are the global search (VIN, make or model, which jumps straight to a car), the language picker, the light/dark toggle and **Add car**.
 - The content area holds panels.
+
+### Language
+
+- **Language picker:** a dropdown in the page header, just before the light/dark toggle, on every page. It lists each language in its own words: **English**, **Deutsch** and **Español**. It has the same 38 px height as the other header controls and shows the current language. On phones it stays beside the light/dark toggle in the page header.
+- **Instant change:** picking a language updates every word on the page at once, without a reload, and keeps the page, its filters, open dialogs and anything typed into a form. Data already loaded from the server, such as error messages and stage labels, is fetched again in the new language.
+- **Remembered:** the choice is saved in localStorage and used again after a reload. With nothing saved, the app is in English. It does not read the device or browser language.
+- **What changes:** every label, button, heading, placeholder, empty state, tooltip, error and confirmation, the stage, phase, cost category, fuel, lead status and shipment mode names, the page titles and the browser tab title. Dates, month names and numbers follow the language (for example `22 Dec 2026` / `22. Dez. 2026` / `22 dic 2026`). The page's `lang` attribute follows the language, so screen readers read it correctly.
+- **What stays:** data people typed in, including the notes they type on a move, VINs, references, tracking numbers, the currency of every amount and the product name AutoFlow.
+- **Layout:** every element stays where it is in English. Where a German or Spanish text is longer, the element makes room for it: it wraps onto a second line or the control grows, and text never overflows, overlaps or is cut off at 1280 px or on a phone.
 
 ### Dashboard
 
-The title is a greeting ("Good morning") with the date and the number of cars in the pipeline beneath it.
+The title is a greeting ("Good morning", "Guten Morgen", "Buenos días") with the date and the number of cars in the pipeline beneath it.
 
 - **Where the cars are:** one panel with five phase blocks side by side (Buying, Shipping, Clearing, Preparing, Selling). Each block is tinted in its phase colour and shows:
   - the phase name;
@@ -368,7 +393,9 @@ The badges are pill-shaped, with a 15% tint of the phase colour as the fill and 
 
 ### Tone
 
-Plain business English with short labels such as "Add cost", "Move to In transit" and "Mark arrived". No exclamation marks. Errors say what went wrong and what to do, for example "This car is in shipment TR-0142. Move the shipment, or remove the car from it first." Money always shows its currency.
+Plain business language with short labels such as "Add cost", "Move to In transit" and "Mark arrived". No exclamation marks. Errors say what went wrong and what to do, for example "This car is in shipment TR-0142. Move the shipment, or remove the car from it first." Money always shows its currency.
+
+German and Spanish follow the same tone: plain, short and down to earth, written as a native business user would say it, not translated word for word. When a message speaks to the user, German uses the formal "Sie" and Spanish the formal "usted". Short button labels use the infinitive in both ("Kosten hinzufügen", "Añadir coste", "Nach Unterwegs verschieben", "Mover a En tránsito").
 
 ### Responsive and dark mode
 
@@ -421,7 +448,8 @@ The stack and commands are as described in `docs/TECH_STACK.md`. The libraries a
   - Backups, including failures.
   - The host and origin checks.
   - Sale edits keep the selling rules.
-- **Frontend (Vitest):** money formatting, next and previous stages and the allowed moves (including the shipment lock), phase grouping and stuck badges, form validation, the theme toggle and the colour contrast of every token pair.
+  - Error messages, field messages and stage labels come back in the language named by `Accept-Language`, and in English when it is missing or unknown. Every backend message exists in all three languages.
+- **Frontend (Vitest):** money, number and date formatting in each language, next and previous stages and the allowed moves (including the shipment lock), phase grouping and stuck badges, form validation (including amounts typed with a decimal comma), the theme toggle, the language picker and its saved choice, every translation key existing in all three languages, and the colour contrast of every token pair.
 - **End-to-end (Playwright with installed Chrome, temporary data):**
   - Add a car with its purchase cost, then find it by VIN with search.
   - Move a car with its button, and drag one to the next lane.
@@ -432,6 +460,7 @@ The stack and commands are as described in `docs/TECH_STACK.md`. The libraries a
   - A stuck car shows on the dashboard and on the board.
   - Inventory search, filters and sorting, which survive a reload.
   - Dark and light mode.
+  - The language picker: switching to German and Spanish changes the page at once without a reload, the choice is still in place after a reload, and English is used when nothing is saved.
   - Layout measurements against the mockup (`e2e/design.spec.ts`).
 
 ---
@@ -444,3 +473,4 @@ The stack and commands are as described in `docs/TECH_STACK.md`. The libraries a
 4. For every sold car in the seed and in the tests, the profit shown equals the net sale minus the landed cost, calculated by hand to the cent.
 5. Adding a car with its supplier, VIN and purchase cost takes one short form, with 6 fields filled in.
 6. `npm test` passes, and `npm run seed` refuses to run when real data exists.
+7. From any page, switching between English, German and Spanish takes one pick in the header dropdown. Every word on the page changes at once, nothing moves or overflows, and the choice survives a reload.

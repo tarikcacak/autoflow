@@ -1,16 +1,18 @@
+import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { PageHeader } from "../components/Layout";
 import { Empty } from "../components/States";
 
 export function NotFound() {
+  const { t } = useTranslation();
   return (
     <>
-      <PageHeader title="Page not found" />
+      <PageHeader title={t("notFound.title")} />
       <div className="panel">
-        <Empty>There is nothing at this address.</Empty>
+        <Empty>{t("notFound.text")}</Empty>
         <div className="text-center">
           <Link className="btn ghost" to="/">
-            Go to the dashboard
+            {t("notFound.home")}
           </Link>
         </div>
       </div>

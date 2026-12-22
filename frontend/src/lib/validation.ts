@@ -1,6 +1,7 @@
-/** Client-side form rules. They match the server's, and server field errors are shown the same way. */
 import { z } from "zod";
-import { parseAmount } from "./money";
+import { translateMessage } from "../i18n";
+import { formatNumber } from "./format";
+import { normalizeRate, parseAmount } from "./money";
 
 export const VIN_RE = /^[A-HJ-NPR-Z0-9]{17}$/;
 
@@ -8,27 +9,32 @@ export const vinField = z
   .string()
   .transform((v) => v.trim().toUpperCase())
   .refine((v) => v === "" || VIN_RE.test(v), {
-    message: "A VIN has 17 letters and digits, without I, O or Q.",
+    message: "validation.vin",
   });
 
 const thisYear = new Date().getFullYear();
+export const MIN_YEAR = 1950;
+export const MAX_YEAR = thisYear + 1;
+const AMOUNT_EXAMPLE = 12500;
 
 export const yearField = z
   .string()
   .trim()
   .refine(
-    (v) => v === "" || (/^\d{4}$/.test(v) && Number(v) >= 1950 && Number(v) <= thisYear + 1),
-    {
-      message: `Enter a year from 1950 to ${thisYear + 1}.`,
-    },
+    (v) => v === "" || (/^\d{4}$/.test(v) && Number(v) >= MIN_YEAR && Number(v) <= MAX_YEAR),
+    { message: "validation.year" },
   );
 
 export const rateField = z
   .string()
   .trim()
-  .refine((v) => v === "" || (/^\d+(\.\d{1,6})?$/.test(v) && Number(v) > 0), {
-    message: "Enter the rate as a number above 0, with at most 6 decimals.",
-  });
+  .refine(
+    (v) => {
+      const rate = normalizeRate(v);
+      return rate === "" || (/^\d+(\.\d{1,6})?$/.test(rate) && Number(rate) > 0);
+    },
+    { message: "validation.rate" },
+  );
 
 const amountText = (required: boolean, allowZero = false) =>
   z.string().refine(
@@ -37,11 +43,7 @@ const amountText = (required: boolean, allowZero = false) =>
       const c = parseAmount(v);
       return c !== null && (allowZero ? c >= 0 : c > 0);
     },
-    {
-      message: required
-        ? "Enter an amount, for example 12,500.00."
-        : "Enter an amount, for example 12,500.00, or leave it empty.",
-    },
+    { message: required ? "validation.amountRequired" : "validation.amountOptional" },
   );
 
 /** Money fields: amount + currency + a rate that is required for USD. */
@@ -55,7 +57,7 @@ function withUsdRate<T extends z.ZodRawShape>(shape: T, amountKey: string) {
       ctx.addIssue({
         code: "custom",
         path: ["rate"],
-        message: "Enter the USD to EUR rate for this amount.",
+        message: "validation.usdRate",
       });
     }
   });
@@ -65,8 +67,8 @@ export const currencyField = z.enum(["EUR", "BAM", "USD"]);
 
 export const addCarSchema = withUsdRate(
   {
-    make: z.string().trim().min(1, "Enter the make."),
-    model: z.string().trim().min(1, "Enter the model."),
+    make: z.string().trim().min(1, "validation.make"),
+    model: z.string().trim().min(1, "validation.model"),
     year: yearField,
     supplier_id: z.string(),
     vin: vinField,
@@ -94,7 +96,7 @@ export const costSchema = withUsdRate(
     ctx.addIssue({
       code: "custom",
       path: ["vat_reclaimable"],
-      message: "Say whether this VAT can be reclaimed.",
+      message: "validation.vatReclaimable",
     });
   }
 });
@@ -102,11 +104,11 @@ export type CostForm = z.input<typeof costSchema>;
 
 export const reserveSchema = withUsdRate(
   {
-    customer_id: z.string().min(1, "Pick a customer."),
+    customer_id: z.string().min(1, "validation.customer"),
     deposit: amountText(true, true),
     currency: currencyField,
     rate: rateField,
-    reserved_on: z.string().min(1, "Enter the reservation date."),
+    reserved_on: z.string().min(1, "validation.reservationDate"),
     notes: z.string(),
   },
   "deposit",
@@ -119,7 +121,7 @@ export const sellSchema = withUsdRate(
     sale_vat: amountText(true, true),
     currency: currencyField,
     rate: rateField,
-    sold_on: z.string().min(1, "Enter the sale date."),
+    sold_on: z.string().min(1, "validation.saleDate"),
     notes: z.string(),
   },
   "sale_price",
@@ -130,13 +132,20 @@ export const sellSchema = withUsdRate(
     ctx.addIssue({
       code: "custom",
       path: ["sale_vat"],
-      message: "The VAT must be less than the sale price.",
+      message: "validation.vatBelowPrice",
     });
   }
 });
 export type SellForm = z.input<typeof sellSchema>;
 
-/** Turn the zod errors of a form into { field: message }. */
+export const messageValues = () => ({
+  min: MIN_YEAR,
+  max: MAX_YEAR,
+  example: formatNumber(AMOUNT_EXAMPLE, 2),
+});
+
+export const showMessage = (message: string) => translateMessage(message, messageValues());
+
 export function fieldErrors(result: {
   success: boolean;
   error?: z.ZodError;
@@ -145,7 +154,7 @@ export function fieldErrors(result: {
   if (result.success || !result.error) return out;
   for (const issue of result.error.issues) {
     const key = issue.path.join(".");
-    if (!out[key]) out[key] = issue.message;
+    if (!out[key]) out[key] = showMessage(issue.message);
   }
   return out;
 }

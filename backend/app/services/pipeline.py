@@ -7,9 +7,18 @@ from sqlalchemy.engine import Connection
 
 from app import db
 from app.errors import Invalid
+from app.i18n import stage_label, t
 from app.services.cars import get_car
 from app.services.common import add_event, car_facts, get_row, open_sale, set_stage, validate_vin
-from app.stages import STAGE_LABEL, check_cancel, check_drop, check_move, check_restore
+from app.stages import (
+    CAR_ADDED_NOTE,
+    RESTORED_NOTE,
+    SHIPMENT_NOTE,
+    check_cancel,
+    check_drop,
+    check_move,
+    check_restore,
+)
 
 DEPOSIT_OUTCOMES = ("kept", "refunded")
 
@@ -61,8 +70,8 @@ def cancel_sale(
     check_cancel(car_facts(conn, car))
     if deposit_outcome not in DEPOSIT_OUTCOMES:
         raise Invalid(
-            "Say whether the deposit was kept or refunded.",
-            {"deposit_outcome": "Pick kept or refunded."},
+            t("Say whether the deposit was kept or refunded."),
+            {"deposit_outcome": t("Pick kept or refunded.")},
         )
     sale = open_sale(conn, car_id)
     what = "Reservation" if car["stage"] == "reserved" else "Sale"
@@ -88,7 +97,7 @@ def drop_car(conn: Connection, car_id: int, reason: str | None, now: datetime) -
     car = get_row(conn, db.cars, car_id, "Car")
     check_drop(car_facts(conn, car))
     if not reason or not reason.strip():
-        raise Invalid("Give a reason for dropping the car.", {"reason": "Enter a reason."})
+        raise Invalid(t("Give a reason for dropping the car."), {"reason": t("Enter a reason.")})
     conn.execute(
         db.cars.update()
         .where(db.cars.c.id == car_id)
@@ -106,8 +115,8 @@ def restore_car(conn: Connection, car_id: int, now: datetime) -> dict:
             validate_vin(conn, car["vin"], car_id)
         except Invalid:
             raise Invalid(
-                "Another car now has this VIN. Change one of them before restoring.",
-                {"vin": "Another car already has this VIN."},
+                t("Another car now has this VIN. Change one of them before restoring."),
+                {"vin": t("Another car already has this VIN.")},
             ) from None
     conn.execute(
         db.cars.update()
@@ -120,8 +129,23 @@ def restore_car(conn: Connection, car_id: int, now: datetime) -> dict:
             updated_at=now,
         )
     )
-    add_event(conn, car_id, None, "sourcing", "restore", now, "Restored to Sourcing")
+    add_event(conn, car_id, None, "sourcing", "restore", now, RESTORED_NOTE)
     return get_car(conn, car_id, now)
+
+
+APP_NOTES = (CAR_ADDED_NOTE, RESTORED_NOTE)
+NOTE_SEPARATOR = ". "
+
+
+def _shown_note(note: str | None, reference: str | None) -> str | None:
+    if note in APP_NOTES:
+        return t(note)
+    if note is None or reference is None:
+        return note
+    english = SHIPMENT_NOTE.format(reference=reference)
+    if note != english and not note.startswith(english + NOTE_SEPARATOR):
+        return note
+    return t(SHIPMENT_NOTE, reference=reference) + note[len(english) :]
 
 
 def timeline(conn: Connection, car_id: int) -> list[dict]:
@@ -140,10 +164,10 @@ def timeline(conn: Connection, car_id: int) -> list[dict]:
             "at": r["at"].isoformat(timespec="seconds"),
             "kind": r["kind"],
             "from_stage": r["from_stage"],
-            "from_label": STAGE_LABEL.get(r["from_stage"]) if r["from_stage"] else None,
+            "from_label": stage_label(r["from_stage"]) if r["from_stage"] else None,
             "to_stage": r["to_stage"],
-            "to_label": STAGE_LABEL.get(r["to_stage"]) if r["to_stage"] else None,
-            "note": r["note"],
+            "to_label": stage_label(r["to_stage"]) if r["to_stage"] else None,
+            "note": _shown_note(r["note"], refs.get(r["shipment_id"])),
             "shipment": {"id": r["shipment_id"], "reference": refs.get(r["shipment_id"])}
             if r["shipment_id"]
             else None,

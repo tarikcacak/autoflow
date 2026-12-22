@@ -9,6 +9,7 @@ from sqlalchemy.engine import Connection
 
 from app import db
 from app.errors import Invalid
+from app.i18n import phase_label, stage_label, t
 from app.money import eur, money
 from app.services.common import (
     add_event,
@@ -22,9 +23,9 @@ from app.services.common import (
 )
 from app.services.settings import stage_limits
 from app.stages import (
+    CAR_ADDED_NOTE,
     PHASES,
     STAGE_KEYS,
-    STAGE_LABEL,
     STAGE_PHASE,
     CarFacts,
     allowed_actions,
@@ -33,7 +34,7 @@ from app.stages import (
 )
 
 TEXT_FIELDS = ("make", "model", "color", "location", "notes")
-REQUIRED_TEXT_FIELDS = ("make", "model")
+REQUIRED_TEXT_FIELDS = {"make": "Enter the make.", "model": "Enter the model."}
 MIN_YEAR = 1950
 FUELS = ("petrol", "diesel", "hybrid", "electric", "lpg", "other")
 EDITABLE = (
@@ -120,7 +121,7 @@ def car_out(
         "supplier_name": supplier_name,
         "asking_price": money(car["asking_price_cents"], car["asking_price_currency"]),
         "stage": car["stage"],
-        "stage_label": STAGE_LABEL[car["stage"]],
+        "stage_label": stage_label(car["stage"]),
         "stage_index": STAGE_KEYS.index(car["stage"]),
         "phase": STAGE_PHASE[car["stage"]],
         "stage_entered_at": car["stage_entered_at"].isoformat(timespec="seconds"),
@@ -169,20 +170,20 @@ def _text_value(value: Any) -> str | None:
 
 def _checked_year(conn: Connection, year: Any, now: datetime) -> tuple[Any, str | None]:
     if year is not None and not (MIN_YEAR <= year <= now.year + 1):
-        return year, f"Enter a year from {MIN_YEAR} to {now.year + 1}."
+        return year, t("Enter a year from {min} to {max}.", min=MIN_YEAR, max=now.year + 1)
     return year, None
 
 
 def _checked_mileage(conn: Connection, mileage: Any, now: datetime) -> tuple[Any, str | None]:
     if mileage is not None and mileage < 0:
-        return mileage, "Mileage can't be negative."
+        return mileage, t("Mileage can't be negative.")
     return mileage, None
 
 
 def _checked_fuel(conn: Connection, value: Any, now: datetime) -> tuple[Any, str | None]:
     fuel = value or None
     if fuel is not None and fuel not in FUELS:
-        return fuel, "Pick a fuel from the list."
+        return fuel, t("Pick a fuel from the list.")
     return fuel, None
 
 
@@ -193,7 +194,7 @@ def _checked_supplier(conn: Connection, supplier_id: Any, now: datetime) -> tupl
             select(db.suppliers.c.id).where(db.suppliers.c.id == supplier_id)
         ).first()
     ):
-        return supplier_id, "Pick a supplier from the list."
+        return supplier_id, t("Pick a supplier from the list.")
     return supplier_id, None
 
 
@@ -231,21 +232,21 @@ def _validate_fields(conn: Connection, data: dict, car_id: int | None, now: date
         _collect(values, errors, lambda: _asking_price_values(data["asking_price"]))
     if "vin" in data:
         _collect(values, errors, lambda: {"vin": validate_vin(conn, data["vin"], car_id)})
-    for key in REQUIRED_TEXT_FIELDS:
+    for key, message in REQUIRED_TEXT_FIELDS.items():
         if key in values and not values[key]:
-            errors[key] = f"Enter the {key}."
+            errors[key] = t(message)
     if errors:
-        raise Invalid("Check the highlighted fields.", errors)
+        raise Invalid(t("Check the highlighted fields."), errors)
     return values
 
 
 def create_car(conn: Connection, data: dict, now: datetime) -> dict:
     if not data.get("make") or not data.get("model"):
         raise Invalid(
-            "Check the highlighted fields.",
+            t("Check the highlighted fields."),
             {
-                **({"make": "Enter the make."} if not data.get("make") else {}),
-                **({"model": "Enter the model."} if not data.get("model") else {}),
+                **({"make": t("Enter the make.")} if not data.get("make") else {}),
+                **({"model": t("Enter the model.")} if not data.get("model") else {}),
             },
         )
     values = _validate_fields(
@@ -256,7 +257,7 @@ def create_car(conn: Connection, data: dict, now: datetime) -> dict:
         try:
             purchase = money_in(data["purchase_cost"], "purchase_cost", conn)
         except Invalid as e:
-            raise Invalid("Check the highlighted fields.", e.fields) from None
+            raise Invalid(t("Check the highlighted fields."), e.fields) from None
     car_id = db.insert_row(
         conn,
         db.cars,
@@ -267,7 +268,7 @@ def create_car(conn: Connection, data: dict, now: datetime) -> dict:
         created_at=now,
         updated_at=now,
     )
-    add_event(conn, car_id, None, "sourcing", "move", now, "Car added")
+    add_event(conn, car_id, None, "sourcing", "move", now, CAR_ADDED_NOTE)
     if purchase:
         cents, currency, rate = purchase
         conn.execute(
@@ -293,12 +294,12 @@ def update_car(conn: Connection, car_id: int, data: dict, now: datetime) -> dict
     )
     if car["stage"] != "sourcing" and car["status"] == "active":
         errors = {
-            k: f"{label} is required once a car is past Sourcing."
+            k: t("{field} is required once a car is past Sourcing.", field=t(label))
             for k, label in REQUIRED_AFTER_SOURCING.items()
             if k in values and not values[k]
         }
         if errors:
-            raise Invalid("Check the highlighted fields.", errors)
+            raise Invalid(t("Check the highlighted fields."), errors)
     if values:
         conn.execute(
             db.cars.update().where(db.cars.c.id == car_id).values(**values, updated_at=now)
@@ -309,8 +310,8 @@ def update_car(conn: Connection, car_id: int, data: dict, now: datetime) -> dict
 def delete_car(conn: Connection, car_id: int) -> None:
     car = get_row(conn, db.cars, car_id, "Car")
     has_records = any(
-        count(conn, t, t.c.car_id == car_id)
-        for t in (db.costs, db.documents, db.sales, db.shipment_cars)
+        count(conn, table, table.c.car_id == car_id)
+        for table in (db.costs, db.documents, db.sales, db.shipment_cars)
     )
     check_delete(car["stage"], car["status"], has_records)
     conn.execute(db.leads.update().where(db.leads.c.car_id == car_id).values(car_id=None))
@@ -367,7 +368,7 @@ def list_cars(
     if stage:
         bad = [s for s in stage if s not in STAGE_KEYS]
         if bad:
-            raise Invalid("Unknown stage.", {"stage": f"Unknown stage {bad[0]}."})
+            raise Invalid(t("Unknown stage."), {"stage": t("Unknown stage {stage}.", stage=bad[0])})
         where.append(db.cars.c.stage.in_(stage))
     if make:
         where.append(db.cars.c.make.ilike(make))
@@ -412,7 +413,7 @@ def board(conn: Connection, now: datetime) -> dict:
         stages.append(
             {
                 "key": key,
-                "label": STAGE_LABEL[key],
+                "label": stage_label(key),
                 "phase": STAGE_PHASE[key],
                 "limit": limits[key],
                 "count": len(in_stage),
@@ -423,12 +424,12 @@ def board(conn: Connection, now: datetime) -> dict:
     phases = [
         {
             "key": k,
-            "label": label,
+            "label": phase_label(k),
             "count": sum(s["count"] for s in stages if s["phase"] == k),
             "stuck": sum(s["stuck"] for s in stages if s["phase"] == k),
             "stages": [s["key"] for s in stages if s["phase"] == k],
         }
-        for k, label in PHASES
+        for k in PHASES
     ]
     return {"phases": phases, "stages": stages}
 

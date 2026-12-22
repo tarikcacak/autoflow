@@ -46,8 +46,8 @@ describe("Leads", () => {
     });
     renderLeads();
     await screen.findByText("Overdue");
-    expect(within(rowOf("Overdue")).getByText("2026-12-22 · overdue")).toHaveClass("text-over");
-    expect(within(rowOf("Today")).getByText("2026-12-22 · today")).toBeInTheDocument();
+    expect(within(rowOf("Overdue")).getByText("22 Dec 2026 · overdue")).toHaveClass("text-over");
+    expect(within(rowOf("Today")).getByText("22 Dec 2026 · today")).toBeInTheDocument();
     expect(within(rowOf("Later")).getByText("—")).toBeInTheDocument();
     expect(within(rowOf("Later")).getByText("Any")).toBeInTheDocument();
   });

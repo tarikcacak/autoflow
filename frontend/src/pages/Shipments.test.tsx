@@ -52,11 +52,11 @@ describe("Shipments list", () => {
     expect(within(truck).getByText("Truck")).toBeInTheDocument();
     expect(within(truck).getByText("Fast Freight")).toBeInTheDocument();
     expect(within(truck).getByText("Awaiting pickup")).toBeInTheDocument();
-    expect(within(truck).getByText("2026-12-01")).toBeInTheDocument();
-    expect(within(truck).getByText("2026-12-10")).toBeInTheDocument();
+    expect(within(truck).getByText("1 Dec 2026")).toBeInTheDocument();
+    expect(within(truck).getByText("10 Dec 2026")).toBeInTheDocument();
     const container = rowOf("SH-002");
     expect(within(container).getByText("Container")).toBeInTheDocument();
-    expect(within(container).getByText("Arrived 2026-12-15")).toBeInTheDocument();
+    expect(within(container).getByText("Arrived 15 Dec 2026")).toBeInTheDocument();
     expect(within(container).getByText("4")).toBeInTheDocument();
     expect(within(rowOf("SH-003")).getAllByText("—")).toHaveLength(2);
   });
@@ -122,8 +122,8 @@ describe("Shipment detail", () => {
     expect(screen.getByText("Truck · Fast Freight", { exact: false })).toBeInTheDocument();
     expect(screen.getByText("TRK-9")).toBeInTheDocument();
     expect(screen.getByText("Munich → Sarajevo")).toBeInTheDocument();
-    expect(screen.getByText("2026-12-01")).toBeInTheDocument();
-    expect(screen.getByText("2026-12-10")).toBeInTheDocument();
+    expect(screen.getByText("1 Dec 2026")).toBeInTheDocument();
+    expect(screen.getByText("10 Dec 2026")).toBeInTheDocument();
     expect(screen.getByText("Fragile")).toBeInTheDocument();
     expect(
       screen.getByText("While the shipment has not arrived, its cars move only with it."),
