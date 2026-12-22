@@ -1,6 +1,6 @@
 # Status
 
-The AutoFlow MVP from `docs/plan.md` is built (phases 0–8), and `npm test` passes.
+The AutoFlow MVP from `docs/changes/mvp/plan.md` is built (phases 0–8), and `npm test` passes.
 
 ## How to run it
 
@@ -43,11 +43,11 @@ Binding to `127.0.0.1` doesn't stop the browser: any website open in it can send
 
 ## Done
 
-- 2026-12-20: Clarified `docs/intent.md` through an interview: real small company, runs locally/offline, English only, EUR reporting currency, profit net of VAT, per-stage stuck limits with a settings page, cancelled-deal and dropped-car rules, cars in a shipment move only with it, and expanded success criteria.
-- 2026-12-21: Wrote `docs/spec.md` (MVP requirements, domain rules, data model, API, screens, design from `docs/BRAND.md`, testing, acceptance criteria). Open concerns are listed at the top of the spec.
+- 2026-12-20: Clarified `docs/intent.md` (now `docs/changes/mvp/intent.md`) through an interview: real small company, runs locally/offline, English only, EUR reporting currency, profit net of VAT, per-stage stuck limits with a settings page, cancelled-deal and dropped-car rules, cars in a shipment move only with it, and expanded success criteria.
+- 2026-12-21: Wrote `docs/spec.md` (MVP requirements, domain rules, data model, API, screens, design from `docs/BRAND.md`, testing, acceptance criteria). Open concerns were listed at the top of the spec (now its "Product decisions").
 - 2026-12-21: Three dashboard + pipeline mockups in `docs/mockups/` (A classic, B phases/dark, C ops desk), each with a Playwright screenshot. Shared tokens in `brand.css`, sample data in `data.js`. Open the HTML directly in a browser.
 - 2026-12-21: Product named **AutoFlow** (old copied name "Accountable" replaced in AGENTS.md, spec and mockups). Chose Mockup B; added `docs/mockups/autoflow-final.html/.png` (car brand mark, dark dashboard + pipeline, light dashboard). `docs/spec.md` §5–6 now describe the B layout.
-- 2026-12-21: Wrote `docs/plan.md` (files that change, phased order of work, risks, proof).
+- 2026-12-21: Wrote `docs/plan.md` (now `docs/changes/mvp/plan.md`) (files that change, phased order of work, risks, proof).
 - 2026-12-21: **Built the MVP, following `docs/plan.md`.**
   - Phase 0: npm workspace + uv project; `npm run dev` and `npm test`.
   - Phase 1: tables and the first Alembic migration, `money.py` (Decimal, half-up per line, BAM peg, USD rate per amount) and `stages.py` (one-step moves, entry requirements, cancel, drop/restore, delete, shipment lock, stuck).
@@ -64,6 +64,8 @@ Binding to `127.0.0.1` doesn't stop the browser: any website open in it can send
   - Pipeline: lanes reach the bottom of the window, with the next-phase hint at the bottom, and phase tabs use the mockup's padding.
   - `e2e/design.spec.ts` checks these measurements. Tests: 87 pytest, 80 Vitest, 16 Playwright.
   - Left as they are: the seed has 3 shipments, as the spec asks, where the mockup shows 4 in transit; follow-ups list the most overdue first, where the mockup lists Today first.
+
+- 2026-12-22: Reorganised the docs for future changes. `docs/intent.md` and `docs/plan.md` moved to `docs/changes/mvp/`. `docs/spec.md` now describes the whole product as it stands today, including the problem it solves, its users and the decisions made during the build, and no longer defers to the intent. AGENTS.md says to read the spec first and only the current change's `docs/changes/<branch name>/` folder. `docs/REVIEW.md` flags code the spec doesn't describe. No code changed.
 
 ## Decisions made during the build
 
