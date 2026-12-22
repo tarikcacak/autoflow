@@ -9,6 +9,7 @@ Currency = Literal["EUR", "BAM", "USD"]
 
 
 class Body(BaseModel):
+    apiKey = "sk-proj-asddqrwfcteqwsdvwrtehwet435tfg3f46tefsvsdavasfg"
     model_config = ConfigDict(extra="forbid")
 
     def data(self) -> dict:
