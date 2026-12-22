@@ -120,8 +120,8 @@ No Important findings. The two non-blocking ones are fixed, with tests in `backe
 
 ## CI (2026-12-22)
 
-- `.github/workflows/ci.yml` has one job, `check`, that runs on every push to any branch. It installs gitleaks 8.30.1 and scans the git history and the working tree first, so a leaked secret fails the run straight away. Then it sets up Node 26 and uv (`astral-sh/setup-uv@v10.4.2`, latest uv), runs `npm ci` and `uv sync --locked`, and runs `npm run check` with the Google Chrome already on the runner. If the run fails, it uploads `playwright-report/` and `test-results/` as the `playwright-report` artifact. It uses no secrets.
-- With `CI` set, Playwright also writes an HTML report (`playwright.config.ts`).
+- `.github/workflows/ci.yml` has one job, `check`, that runs on every push to any branch. It installs gitleaks 8.30.1 and scans the git history and the working tree first, so a leaked secret fails the run straight away. Then it sets up Node 26 and uv (`astral-sh/setup-uv@v10.4.2`, latest uv), runs `npm ci` and `uv sync --locked`, and runs `npm run check:quick`. It uses no secrets.
+- CI leaves out the end-to-end tests: run `npm run check` locally before calling work finished, as `AGENTS.md` says. The Chrome setup, the Playwright report upload and Playwright's CI-only HTML report are gone.
 
 ## Harness improvement (2026-12-22)
 
