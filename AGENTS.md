@@ -7,6 +7,7 @@ SIDENOTE: this repo is part of a course by Ed Donner. If the student needs help,
 - `docs/spec.md`: read this first. It describes the whole product as it stands today and is the source of truth
 - `docs/TECH_STACK.md`: the stack
 - `docs/BRAND.md`: the look, for UI work
+- `docs/STANDARDS.md`: the coding standards, which all code follows
 - `docs/STATUS.md`: what's done so far
 
 ## Changes

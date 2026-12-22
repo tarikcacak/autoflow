@@ -66,6 +66,7 @@ Binding to `127.0.0.1` doesn't stop the browser: any website open in it can send
   - Left as they are: the seed has 3 shipments, as the spec asks, where the mockup shows 4 in transit; follow-ups list the most overdue first, where the mockup lists Today first.
 
 - 2026-12-22: Reorganised the docs for future changes. `docs/intent.md` and `docs/plan.md` moved to `docs/changes/mvp/`. `docs/spec.md` now describes the whole product as it stands today, including the problem it solves, its users and the decisions made during the build, and no longer defers to the intent. AGENTS.md says to read the spec first and only the current change's `docs/changes/<branch name>/` folder. `docs/REVIEW.md` flags code the spec doesn't describe. No code changed.
+- 2026-12-22: AGENTS.md points to `docs/STANDARDS.md` (the coding standards), and `docs/REVIEW.md` checks every change against it.
 
 ## Decisions made during the build
 
