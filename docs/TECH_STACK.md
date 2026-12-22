@@ -21,6 +21,8 @@ Commands are npm scripts in a `package.json` at the repo root, with `frontend/` 
 
 Code checks use Prettier, ESLint (typescript-eslint, React Hooks, jsx-a11y) and tsc for the frontend, ruff and ty for the backend, and gitleaks for secrets. ESLint lives in its own npm project in `tools/lint/`, installed by `npm install`, because typescript-eslint needs TypeScript 6 while the frontend builds with TypeScript 7.
 
+Hooks: lefthook (`lefthook.yml`, installed by `npm install`) runs a pre-commit hook that formats the staged files with Prettier and ruff format, then runs ESLint, tsc, ruff check, ty and gitleaks over the staged changes. It skips the tests. Claude Code hooks are in `.claude/settings.json` and `.claude/hooks/`: when the agent finishes a turn, `npm run check:quick` runs and any failure is sent back once to be fixed, and edits to `.env` are blocked.
+
 Testing will cover:
 
 1. Unit tests for the frontend, using Vitest

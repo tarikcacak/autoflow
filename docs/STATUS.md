@@ -112,6 +112,12 @@ No Important findings. The two non-blocking ones are fixed, with tests in `backe
 - Frontend unit tests went from 80 to 373 (coverage from 12% to over 98%), with a shared harness in `frontend/src/test/` (`renderWithApp`, `mockApi`, builders). Tests: 109 pytest, 373 Vitest, 16 Playwright.
 - Left as is: ESLint warns that React Compiler skips `useReactTable` in Inventory (TanStack Table has no compiler-safe API). It is a warning, so the check passes.
 
+## Hooks (2026-12-22)
+
+- lefthook pre-commit (`lefthook.yml`, installed by `npm install` through `postinstall`): formats the staged files (Prettier, ruff format) and stages the fixes, then runs ESLint, tsc, ruff check, ty and `gitleaks git --pre-commit --staged`, in order, stopping at the first failure. No tests, about 3 seconds. Skip it once with `LEFTHOOK=0 git commit …`.
+- Claude Code Stop hook (`.claude/hooks/stop-check.mjs`): runs `npm run check:quick` (about 20 seconds) when the agent finishes a turn. On a failure it blocks the stop and sends back the output, at most 12,000 characters. If the agent then tries to stop again, it is allowed to (`stop_hook_active`), so the hook can't loop.
+- Claude Code PreToolUse hook (`.claude/hooks/protect-env.mjs`): denies Edit, Write, MultiEdit and NotebookEdit on `.env` and `.env.*` (`.env.example` is allowed). It also denies Bash commands that name such a file together with a write (`>`, `tee`, `sed -i`, `cp`, `mv`, `rm`, …). Reading `.env` is still allowed. The Bash check is a best-effort guard, not a sandbox.
+
 ## Still open
 
 - Spec concern 6: the accountant should check one sample month of profit before "profit trusted" counts as met. VAT amounts are typed in, and the app does not calculate VAT.

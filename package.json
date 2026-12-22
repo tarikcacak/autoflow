@@ -22,10 +22,11 @@
     "lint:web": "node tools/lint/node_modules/eslint/bin/eslint.js -c tools/lint/eslint.config.js .",
     "typecheck:web": "npm run typecheck -w frontend",
     "secrets": "gitleaks git --no-banner --redact && gitleaks dir . --no-banner --redact",
-    "postinstall": "npm install --prefix tools/lint --no-audit --no-fund"
+    "postinstall": "npm install --prefix tools/lint --no-audit --no-fund && lefthook install"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",
-    "concurrently": "^10.1.0"
+    "concurrently": "^10.1.0",
+    "lefthook": "^2.3.3"
   }
 }
