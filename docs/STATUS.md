@@ -123,6 +123,10 @@ No Important findings. The two non-blocking ones are fixed, with tests in `backe
 - `.github/workflows/ci.yml` has one job, `check`, that runs on every push to any branch. It installs gitleaks 8.30.1 and scans the git history and the working tree first, so a leaked secret fails the run straight away. Then it sets up Node 26 and uv (`astral-sh/setup-uv@v10.4.2`, latest uv), runs `npm ci` and `uv sync --locked`, and runs `npm run check` with the Google Chrome already on the runner. If the run fails, it uploads `playwright-report/` and `test-results/` as the `playwright-report` artifact. It uses no secrets.
 - With `CI` set, Playwright also writes an HTML report (`playwright.config.ts`).
 
+## Harness improvement (2026-12-22)
+
+- `docs/IMPROVE.md` is a short routine for improving the harness after each change. `AGENTS.md` says to follow it at Deploy, after the review fixes and before the merge.
+
 ## Still open
 
 - Spec concern 6: the accountant should check one sample month of profit before "profit trusted" counts as met. VAT amounts are typed in, and the app does not calculate VAT.
