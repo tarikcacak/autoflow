@@ -43,7 +43,6 @@ def get_conn(request: Request) -> Iterator[Connection]:
     _run(ops.after_commit)
 
 
-
 def get_now(request: Request) -> datetime:
     return request.app.state.clock()
 

@@ -1,0 +1,14 @@
+node_modules/
+dist/
+coverage/
+test-results/
+playwright-report/
+data/
+.venv/
+.claude/
+.playwright-mcp/
+backend/
+docs/
+*.md
+package-lock.json
+uv.lock

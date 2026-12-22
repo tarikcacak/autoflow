@@ -16,7 +16,9 @@ def allowed_hosts() -> set[str]:
     for example AUTOFLOW_ALLOWED_HOSTS=192.168.1.20, and read the risk in docs/STATUS.md first.
     """
     extra = os.environ.get("AUTOFLOW_ALLOWED_HOSTS", "")
-    return {"127.0.0.1", "localhost", "::1"} | {h.strip().lower() for h in extra.split(",") if h.strip()}
+    return {"127.0.0.1", "localhost", "::1"} | {
+        h.strip().lower() for h in extra.split(",") if h.strip()
+    }
 
 
 def data_dir() -> Path:

@@ -20,9 +20,13 @@ def set_value(conn: Connection, key: str, value) -> None:
     now = datetime.now()
     exists = conn.execute(select(db.settings.c.id).where(db.settings.c.key == key)).first()
     if exists:
-        conn.execute(db.settings.update().where(db.settings.c.key == key).values(value=value, updated_at=now))
+        conn.execute(
+            db.settings.update().where(db.settings.c.key == key).values(value=value, updated_at=now)
+        )
     else:
-        conn.execute(db.settings.insert().values(key=key, value=value, created_at=now, updated_at=now))
+        conn.execute(
+            db.settings.insert().values(key=key, value=value, created_at=now, updated_at=now)
+        )
 
 
 def stage_limits(conn: Connection) -> dict[str, int | None]:
@@ -32,7 +36,8 @@ def stage_limits(conn: Connection) -> dict[str, int | None]:
 
 def has_sample_data(conn: Connection) -> bool:
     return any(
-        conn.execute(select(t.c.id).where(t.c.is_sample.is_(True)).limit(1)).first() for t in db.DATA_TABLES
+        conn.execute(select(t.c.id).where(t.c.is_sample.is_(True)).limit(1)).first()
+        for t in db.DATA_TABLES
     )
 
 
@@ -55,8 +60,12 @@ def update_settings(conn: Connection, data: dict) -> dict:
             if key not in STAGE_KEYS:
                 errors[f"stage_limits.{key}"] = "Unknown stage."
                 continue
-            if value is not None and (not isinstance(value, int) or isinstance(value, bool) or value < 1 or value > 3650):
-                errors[f"stage_limits.{key}"] = f"{STAGE_LABEL[key]}: enter whole days from 1 to 3650, or leave it empty."
+            if value is not None and (
+                not isinstance(value, int) or isinstance(value, bool) or value < 1 or value > 3650
+            ):
+                errors[f"stage_limits.{key}"] = (
+                    f"{STAGE_LABEL[key]}: enter whole days from 1 to 3650, or leave it empty."
+                )
                 continue
             limits[key] = value
         if errors:
@@ -77,9 +86,14 @@ def _adopt_worked_on_cars(conn: Connection, sample_car_ids: list[int]) -> list[i
     kept: set[int] = set()
     for name in REAL_WORK_TABLES:
         t = db.metadata.tables[name]
-        kept |= {r[0] for r in conn.execute(
-            select(t.c.car_id).where(t.c.car_id.in_(sample_car_ids), t.c.is_sample.is_(False)).distinct()
-        )}
+        kept |= {
+            r[0]
+            for r in conn.execute(
+                select(t.c.car_id)
+                .where(t.c.car_id.in_(sample_car_ids), t.c.is_sample.is_(False))
+                .distinct()
+            )
+        }
     if kept:
         ids = sorted(kept)
         for t in (db.stage_events, db.costs, db.documents, db.shipment_cars, db.sales):
@@ -96,7 +110,9 @@ def remove_sample_data(conn: Connection) -> dict:
     Sample suppliers, customers or shipments that real records still use are kept.
     Returns the uploaded file names that should be removed from disk once the change is saved.
     """
-    sample_car_ids = [r[0] for r in conn.execute(select(db.cars.c.id).where(db.cars.c.is_sample.is_(True)))]
+    sample_car_ids = [
+        r[0] for r in conn.execute(select(db.cars.c.id).where(db.cars.c.is_sample.is_(True)))
+    ]
     kept_cars = _adopt_worked_on_cars(conn, sample_car_ids)
     sample_car_ids = [i for i in sample_car_ids if i not in kept_cars]
     stored = [
@@ -109,15 +125,23 @@ def remove_sample_data(conn: Connection) -> dict:
     ]
     removed = {}
     for t in (db.stage_events, db.costs, db.documents, db.shipment_cars, db.sales):
-        res = conn.execute(t.delete().where(or_(t.c.is_sample.is_(True), t.c.car_id.in_(sample_car_ids))))
+        res = conn.execute(
+            t.delete().where(or_(t.c.is_sample.is_(True), t.c.car_id.in_(sample_car_ids)))
+        )
         removed[t.name] = res.rowcount
     conn.execute(db.leads.update().where(db.leads.c.car_id.in_(sample_car_ids)).values(car_id=None))
-    removed["leads"] = conn.execute(db.leads.delete().where(db.leads.c.is_sample.is_(True))).rowcount
-    removed["cars"] = conn.execute(db.cars.delete().where(db.cars.c.id.in_(sample_car_ids))).rowcount
+    removed["leads"] = conn.execute(
+        db.leads.delete().where(db.leads.c.is_sample.is_(True))
+    ).rowcount
+    removed["cars"] = conn.execute(
+        db.cars.delete().where(db.cars.c.id.in_(sample_car_ids))
+    ).rowcount
 
     used_shipments = select(db.shipment_cars.c.shipment_id)
     removed["shipments"] = conn.execute(
-        db.shipments.delete().where(db.shipments.c.is_sample.is_(True), db.shipments.c.id.not_in(used_shipments))
+        db.shipments.delete().where(
+            db.shipments.c.is_sample.is_(True), db.shipments.c.id.not_in(used_shipments)
+        )
     ).rowcount
     conn.execute(
         db.stage_events.update()
@@ -128,11 +152,15 @@ def remove_sample_data(conn: Connection) -> dict:
         select(db.sales.c.customer_id).where(db.sales.c.customer_id.isnot(None))
     )
     removed["customers"] = conn.execute(
-        db.customers.delete().where(db.customers.c.is_sample.is_(True), db.customers.c.id.not_in(used_customers))
+        db.customers.delete().where(
+            db.customers.c.is_sample.is_(True), db.customers.c.id.not_in(used_customers)
+        )
     ).rowcount
     used_suppliers = select(db.cars.c.supplier_id).where(db.cars.c.supplier_id.isnot(None))
     removed["suppliers"] = conn.execute(
-        db.suppliers.delete().where(db.suppliers.c.is_sample.is_(True), db.suppliers.c.id.not_in(used_suppliers))
+        db.suppliers.delete().where(
+            db.suppliers.c.is_sample.is_(True), db.suppliers.c.id.not_in(used_suppliers)
+        )
     ).rowcount
     # What is left was kept on purpose: real records use it. From now on it is real data.
     for t in db.DATA_TABLES:

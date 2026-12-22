@@ -3,7 +3,13 @@ import type { ReactNode } from "react";
 import { Icon } from "./Icon";
 
 export function Dialog({
-  open, onOpenChange, title, description, children, wide,
+  open,
+  onOpenChange,
+  title,
+  description,
+  children,
+  wide,
+  onOpenFocus,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -11,17 +17,31 @@ export function Dialog({
   description?: string;
   children: ReactNode;
   wide?: boolean;
+  onOpenFocus?: () => void;
 }) {
+  const focusOnOpen = (event: Event) => {
+    if (!onOpenFocus) return;
+    event.preventDefault();
+    onOpenFocus();
+  };
   return (
     <D.Root open={open} onOpenChange={onOpenChange}>
       <D.Portal>
         <D.Overlay className="overlay" />
-        <D.Content className="dialog" style={wide ? { width: "min(720px, calc(100vw - 24px))" } : undefined}
-          aria-describedby={description ? undefined : undefined}>
+        <D.Content
+          className="dialog"
+          style={wide ? { width: "min(720px, calc(100vw - 24px))" } : undefined}
+          {...(description ? {} : { "aria-describedby": undefined })}
+          onOpenAutoFocus={focusOnOpen}
+        >
           <div className="flex items-start gap-3 mb-5">
             <div className="flex-1">
               <D.Title className="text-lg font-semibold text-strong">{title}</D.Title>
-              {description ? <D.Description className="text-muted mt-1">{description}</D.Description> : <D.Description className="sr-only">{title}</D.Description>}
+              {description ? (
+                <D.Description className="text-muted mt-1">{description}</D.Description>
+              ) : (
+                <D.Description className="sr-only">{title}</D.Description>
+              )}
             </div>
             <D.Close className="btn ghost small" aria-label="Close">
               <Icon name="x" />

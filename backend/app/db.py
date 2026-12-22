@@ -23,7 +23,7 @@ from sqlalchemy import (
     create_engine,
     event,
 )
-from sqlalchemy.engine import Engine
+from sqlalchemy.engine import Connection, Engine
 
 metadata = MetaData(
     naming_convention={
@@ -241,3 +241,7 @@ def make_engine(path: Path) -> Engine:
         cur.close()
 
     return engine
+
+
+def insert_row(conn: Connection, table: Table, **values) -> int:
+    return conn.execute(table.insert().values(**values).returning(table.c.id)).scalar_one()

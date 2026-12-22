@@ -27,7 +27,12 @@ export function buildQuery(params?: Params): string {
   return s ? `?${s}` : "";
 }
 
-async function request<T>(method: string, path: string, body?: unknown, params?: Params): Promise<T> {
+async function request<T>(
+  method: string,
+  path: string,
+  body?: unknown,
+  params?: Params,
+): Promise<T> {
   const init: RequestInit = { method, headers: {} };
   if (body instanceof FormData) init.body = body;
   else if (body !== undefined) {
@@ -38,13 +43,22 @@ async function request<T>(method: string, path: string, body?: unknown, params?:
   try {
     res = await fetch(`/api${path}${buildQuery(params)}`, init);
   } catch {
-    throw new ApiError(0, "offline", "Can't reach the AutoFlow server. Check that it is running, then try again.");
+    throw new ApiError(
+      0,
+      "offline",
+      "Can't reach the AutoFlow server. Check that it is running, then try again.",
+    );
   }
   if (res.status === 204) return undefined as T;
   const data = await res.json().catch(() => null);
   if (!res.ok) {
     const err = data?.error;
-    throw new ApiError(res.status, err?.code ?? "error", err?.message ?? `The server answered ${res.status}.`, err?.fields ?? {});
+    throw new ApiError(
+      res.status,
+      err?.code ?? "error",
+      err?.message ?? `The server answered ${res.status}.`,
+      err?.fields ?? {},
+    );
   }
   return data as T;
 }

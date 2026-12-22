@@ -1,7 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
 import { advance, makeCar, ok } from "./helpers";
 
-async function dragTo(page: Page, from: ReturnType<Page["locator"]>, to: ReturnType<Page["locator"]>) {
+async function dragTo(
+  page: Page,
+  from: ReturnType<Page["locator"]>,
+  to: ReturnType<Page["locator"]>,
+) {
   const a = (await from.boundingBox())!;
   const b = (await to.boundingBox())!;
   await page.mouse.move(a.x + 20, a.y + 20);
@@ -11,7 +15,10 @@ async function dragTo(page: Page, from: ReturnType<Page["locator"]>, to: ReturnT
   await page.mouse.up();
 }
 
-test("move a car with its button, then drag it to the next lane; the timeline shows both", async ({ page, request }) => {
+test("move a car with its button, then drag it to the next lane; the timeline shows both", async ({
+  page,
+  request,
+}) => {
   const car = await makeCar(request, { model: "Button Drag" });
   await page.goto("/pipeline?phase=buying");
   const card = page.getByTestId(`card-${car.id}`);
@@ -31,7 +38,10 @@ test("move a car with its button, then drag it to the next lane; the timeline sh
   await expect(events.nth(1)).toContainText("Purchased");
 });
 
-test("a skip is not offered, and dragging two lanes ahead does nothing", async ({ page, request }) => {
+test("a skip is not offered, and dragging two lanes ahead does nothing", async ({
+  page,
+  request,
+}) => {
   const car = await makeCar(request, { model: "No Skip" });
   await page.goto("/pipeline?phase=buying");
   const card = page.getByTestId(`card-${car.id}`);
@@ -49,7 +59,9 @@ test("a skip is not offered, and dragging two lanes ahead does nothing", async (
 test("a car in a shipment offers no moves of its own", async ({ page, request }) => {
   const car = await makeCar(request, { model: "Locked" });
   await advance(request, car.id, "awaiting_pickup");
-  const ship = await ok(await request.post("/api/shipments", { data: { reference: `LK-${car.id}`, mode: "truck" } }));
+  const ship = await ok(
+    await request.post("/api/shipments", { data: { reference: `LK-${car.id}`, mode: "truck" } }),
+  );
   await ok(await request.post(`/api/shipments/${ship.id}/cars/${car.id}`));
   await page.goto("/pipeline?phase=shipping");
   const card = page.getByTestId(`card-${car.id}`);
@@ -60,10 +72,15 @@ test("a car in a shipment offers no moves of its own", async ({ page, request })
   await expect(page.getByTestId("primary-move")).toHaveCount(0);
 });
 
-test("reserve, sell, then cancel the sale: the car returns to Listed and the deposit outcome is shown", async ({ page, request }) => {
+test("reserve, sell, then cancel the sale: the car returns to Listed and the deposit outcome is shown", async ({
+  page,
+  request,
+}) => {
   const car = await makeCar(request, { model: "Deal" });
   await advance(request, car.id, "listed");
-  const cust = await ok(await request.post("/api/customers", { data: { name: `Selma Deal ${car.id}` } }));
+  const cust = await ok(
+    await request.post("/api/customers", { data: { name: `Selma Deal ${car.id}` } }),
+  );
 
   await page.goto(`/cars/${car.id}`);
   await page.getByTestId("primary-move").click(); // Move to Reserved opens the form
@@ -91,19 +108,33 @@ test("reserve, sell, then cancel the sale: the car returns to Listed and the dep
   await page.getByRole("tab", { name: "Sale" }).click();
   await expect(page.getByTestId("deposit-outcome")).toHaveText("Kept");
   await page.getByRole("tab", { name: "Timeline" }).click();
-  await expect(page.getByTestId("timeline-event").first()).toContainText("Sale cancelled, deposit kept.");
+  await expect(page.getByTestId("timeline-event").first()).toContainText(
+    "Sale cancelled, deposit kept.",
+  );
 });
 
-test("marking a shipment in transit then arrived moves every car, which then move on their own", async ({ page, request }) => {
-  const cars = [await makeCar(request, { model: "Ship A" }), await makeCar(request, { model: "Ship B" })];
+test("marking a shipment in transit then arrived moves every car, which then move on their own", async ({
+  page,
+  request,
+}) => {
+  const cars = [
+    await makeCar(request, { model: "Ship A" }),
+    await makeCar(request, { model: "Ship B" }),
+  ];
   for (const c of cars) await advance(request, c.id, "awaiting_pickup");
-  const ship = await ok(await request.post("/api/shipments", { data: { reference: `MV-${cars[0].id}`, mode: "container" } }));
+  const ship = await ok(
+    await request.post("/api/shipments", {
+      data: { reference: `MV-${cars[0].id}`, mode: "container" },
+    }),
+  );
   for (const c of cars) await ok(await request.post(`/api/shipments/${ship.id}/cars/${c.id}`));
 
   await page.goto("/pipeline?phase=shipping");
   const group = page.getByTestId(`shipment-MV-${cars[0].id}`);
   await group.getByRole("button", { name: "Mark in transit" }).click();
-  await expect(page.getByTestId("lane-in_transit").getByTestId(`shipment-MV-${cars[0].id}`)).toBeVisible();
+  await expect(
+    page.getByTestId("lane-in_transit").getByTestId(`shipment-MV-${cars[0].id}`),
+  ).toBeVisible();
 
   await page.goto(`/shipments/${ship.id}`);
   await page.getByTestId("shipment-next").click(); // Mark arrived

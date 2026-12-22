@@ -2,13 +2,14 @@
 
 import sys
 from collections.abc import Callable
-from urllib.parse import urlsplit
 from datetime import datetime
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
+from sqlalchemy.engine import Engine
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app import config, migrate
@@ -52,9 +53,23 @@ def _field_name(loc) -> str:
     return ".".join(parts) or "body"
 
 
-def create_app(data_dir: Path | None = None, clock: Callable[[], datetime] | None = None,
-               seed_if_new: bool = True) -> FastAPI:
-    base = Path(data_dir) if data_dir else config.data_dir()
+ROUTERS = (
+    dashboard,
+    cars,
+    pipeline,
+    costs,
+    sales,
+    documents,
+    suppliers,
+    customers,
+    leads,
+    shipments,
+    settings,
+)
+SAFE_METHODS = ("GET", "HEAD", "OPTIONS")
+
+
+def _open_engine(base: Path, seed_if_new: bool) -> Engine:
     db_file = config.db_path(base)
     is_new = not db_file.exists()
     engine = make_engine(db_file)
@@ -64,13 +79,16 @@ def create_app(data_dir: Path | None = None, clock: Callable[[], datetime] | Non
 
         with engine.begin() as conn:
             seed_sample(conn, datetime.now())
+    return engine
 
-    app = FastAPI(title="AutoFlow", docs_url="/api/docs", openapi_url="/api/openapi.json")
-    app.state.engine = engine
-    app.state.clock = clock or datetime.now
-    app.state.uploads = config.uploads_dir(base)
-    app.state.data_dir = base
 
+def _is_cross_site(request: Request, allowed: set[str]) -> bool:
+    origin = request.headers.get("origin")
+    cross_site = request.headers.get("sec-fetch-site") == "cross-site"
+    return cross_site or (origin is not None and _hostname(origin) not in allowed)
+
+
+def _add_same_machine_guard(app: FastAPI) -> None:
     allowed = config.allowed_hosts()
 
     @app.middleware("http")
@@ -80,15 +98,16 @@ def create_app(data_dir: Path | None = None, clock: Callable[[], datetime] | Non
         #    site's name is pointed at 127.0.0.1 so it can read the answers.
         host = _hostname(request.headers.get("host", ""))
         if host not in allowed:
-            return _error(400, "bad_host", "AutoFlow only answers requests addressed to this machine.")
+            return _error(
+                400, "bad_host", "AutoFlow only answers requests addressed to this machine."
+            )
         # 2. A change must come from a page on an allowed host, not from a form or upload on another site.
-        if request.method not in ("GET", "HEAD", "OPTIONS"):
-            origin = request.headers.get("origin")
-            cross_site = request.headers.get("sec-fetch-site") == "cross-site"
-            if cross_site or (origin is not None and _hostname(origin) not in allowed):
-                return _error(403, "cross_site", "Changes can only be made from AutoFlow itself.")
+        if request.method not in SAFE_METHODS and _is_cross_site(request, allowed):
+            return _error(403, "cross_site", "Changes can only be made from AutoFlow itself.")
         return await call_next(request)
 
+
+def _add_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(RuleError)
     async def _rule(_: Request, e: RuleError):
         return _error(409, e.code, e.message)
@@ -110,25 +129,47 @@ def create_app(data_dir: Path | None = None, clock: Callable[[], datetime] | Non
     async def _http(_: Request, e: StarletteHTTPException):
         return _error(e.status_code, "http", str(e.detail))
 
+
+def _add_routes(app: FastAPI) -> None:
     @app.get("/api/health")
     def health():
         return {"ok": True, "app": "AutoFlow"}
 
-    for module in (dashboard, cars, pipeline, costs, sales, documents, suppliers, customers, leads, shipments, settings):
+    for module in ROUTERS:
         app.include_router(module.router, prefix="/api")
 
+
+def _add_frontend(app: FastAPI) -> None:
     # Serve the built frontend when it exists (npm run build), so one server is enough for daily use.
     dist = config.ROOT / "frontend" / "dist"
-    if dist.exists():
-        @app.get("/{path:path}", include_in_schema=False)
-        def spa(path: str):
-            if path.startswith("api/"):
-                return _error(404, "not_found", "No such API endpoint.")
-            target = (dist / path).resolve()
-            if path and target.is_file() and dist.resolve() in target.parents:
-                return FileResponse(target)
-            return FileResponse(dist / "index.html")
+    if not dist.exists():
+        return
 
+    @app.get("/{path:path}", include_in_schema=False)
+    def spa(path: str):
+        if path.startswith("api/"):
+            return _error(404, "not_found", "No such API endpoint.")
+        target = (dist / path).resolve()
+        if path and target.is_file() and dist.resolve() in target.parents:
+            return FileResponse(target)
+        return FileResponse(dist / "index.html")
+
+
+def create_app(
+    data_dir: Path | None = None,
+    clock: Callable[[], datetime] | None = None,
+    seed_if_new: bool = True,
+) -> FastAPI:
+    base = Path(data_dir) if data_dir else config.data_dir()
+    app = FastAPI(title="AutoFlow", docs_url="/api/docs", openapi_url="/api/openapi.json")
+    app.state.engine = _open_engine(base, seed_if_new)
+    app.state.clock = clock or datetime.now
+    app.state.uploads = config.uploads_dir(base)
+    app.state.data_dir = base
+    _add_same_machine_guard(app)
+    _add_error_handlers(app)
+    _add_routes(app)
+    _add_frontend(app)
     return app
 
 

@@ -3,8 +3,14 @@
 
 def test_add_car_with_purchase_cost_in_six_fields(api, client):
     sup = api.supplier()["id"]
-    body = {"make": "Škoda", "model": "Octavia", "year": 2020, "supplier_id": sup, "vin": "tmbjj7ne1l0123456",
-            "purchase_cost": {"cents": 1290000, "currency": "EUR"}}
+    body = {
+        "make": "Škoda",
+        "model": "Octavia",
+        "year": 2020,
+        "supplier_id": sup,
+        "vin": "tmbjj7ne1l0123456",
+        "purchase_cost": {"cents": 1290000, "currency": "EUR"},
+    }
     car = api.ok(client.post("/api/cars", json=body), 201)
     assert car["vin"] == "TMBJJ7NE1L0123456"
     assert car["stage"] == "sourcing"
@@ -16,7 +22,13 @@ def test_add_car_with_purchase_cost_in_six_fields(api, client):
 def test_vin_rules(api, client):
     sup = api.supplier()["id"]
     base = {"make": "Audi", "model": "A4", "year": 2019, "supplier_id": sup}
-    for bad in ("SHORT", "WVWZZZ1KZAW12345I", "WVWZZZ1KZAW12345O", "WVWZZZ1KZAW12345Q", "WVWZZZ1KZAW1234567"):
+    for bad in (
+        "SHORT",
+        "WVWZZZ1KZAW12345I",
+        "WVWZZZ1KZAW12345O",
+        "WVWZZZ1KZAW12345Q",
+        "WVWZZZ1KZAW1234567",
+    ):
         r = client.post("/api/cars", json={**base, "vin": bad})
         assert r.status_code == 422, bad
         err = r.json()["error"]
@@ -48,8 +60,12 @@ def test_required_fields(client):
 
 def test_list_search_filters_sort_and_paging(api, client):
     sup = api.supplier()["id"]
-    for make, model, year, loc in [("BMW", "320d", 2018, "Sarajevo yard"), ("BMW", "X3", 2020, "Hamburg"),
-                                   ("Audi", "A4", 2019, "Sarajevo yard"), ("Toyota", "Corolla", 2021, "Showroom")]:
+    for make, model, year, loc in [
+        ("BMW", "320d", 2018, "Sarajevo yard"),
+        ("BMW", "X3", 2020, "Hamburg"),
+        ("Audi", "A4", 2019, "Sarajevo yard"),
+        ("Toyota", "Corolla", 2021, "Showroom"),
+    ]:
         api.car(make=make, model=model, year=year, location=loc, supplier_id=sup)
     r = api.ok(client.get("/api/cars", params={"q": "bmw"}))
     assert r["total"] == 2
@@ -57,9 +73,13 @@ def test_list_search_filters_sort_and_paging(api, client):
     assert r["total"] == 1
     r = api.ok(client.get("/api/cars", params={"make": "bmw", "year_from": 2019}))
     assert [c["model"] for c in r["items"]] == ["X3"]
-    r = api.ok(client.get("/api/cars", params={"location": "sarajevo", "sort": "year", "order": "desc"}))
+    r = api.ok(
+        client.get("/api/cars", params={"location": "sarajevo", "sort": "year", "order": "desc"})
+    )
     assert [c["year"] for c in r["items"]] == [2019, 2018]
-    r = api.ok(client.get("/api/cars", params={"sort": "make", "order": "asc", "page": 2, "page_size": 2}))
+    r = api.ok(
+        client.get("/api/cars", params={"sort": "make", "order": "asc", "page": 2, "page_size": 2})
+    )
     assert r["total"] == 4 and [c["make"] for c in r["items"]] == ["BMW", "Toyota"]
     r = api.ok(client.get("/api/cars", params={"stage": ["sourcing", "purchased"]}))
     assert r["total"] == 4
@@ -80,7 +100,13 @@ def test_board_cards_and_allowed_moves(api, client):
     card = next(c for c in sourcing["cars"] if c["id"] == car["id"])
     assert card["vin_tail"] == car["vin"][-6:]
     assert card["actions"]["next"] == "purchased" and card["actions"]["back"] is None
-    assert [p["key"] for p in board["phases"]] == ["buying", "shipping", "clearing", "preparing", "selling"]
+    assert [p["key"] for p in board["phases"]] == [
+        "buying",
+        "shipping",
+        "clearing",
+        "preparing",
+        "selling",
+    ]
 
 
 def test_people_crud_and_delete_guards(api, client):
@@ -92,8 +118,18 @@ def test_people_crud_and_delete_guards(api, client):
     assert client.post("/api/suppliers", json={"name": "X", "kind": "shop"}).status_code == 422
 
     cust = api.customer("Dino Kovačević")
-    lead = api.ok(client.post("/api/leads", json={"customer_id": cust["id"], "car_id": car["id"],
-                                                  "follow_up_on": "2026-12-19", "notes": "Call back"}), 201)
+    lead = api.ok(
+        client.post(
+            "/api/leads",
+            json={
+                "customer_id": cust["id"],
+                "car_id": car["id"],
+                "follow_up_on": "2026-12-19",
+                "notes": "Call back",
+            },
+        ),
+        201,
+    )
     assert lead["overdue"] and lead["status"] == "new"
     assert client.delete(f"/api/customers/{cust['id']}").status_code == 409
     detail = api.ok(client.get(f"/api/customers/{cust['id']}"))
@@ -108,13 +144,21 @@ def test_people_crud_and_delete_guards(api, client):
 def test_documents_upload_and_limits(api, client, app):
     car = api.car()
     png = b"\x89PNG\r\n\x1a\n" + b"0" * 100
-    doc = api.ok(client.post(f"/api/cars/{car['id']}/documents", files={"file": ("front.png", png, "image/png")}), 201)
+    doc = api.ok(
+        client.post(
+            f"/api/cars/{car['id']}/documents", files={"file": ("front.png", png, "image/png")}
+        ),
+        201,
+    )
     assert doc["kind"] == "photo"
     stored = list((app.state.uploads / str(car["id"])).iterdir())
     assert len(stored) == 1 and stored[0].name != "front.png"
     r = client.get(doc["url"])
     assert r.status_code == 200 and r.content == png
-    r = client.post(f"/api/cars/{car['id']}/documents", files={"file": ("x.exe", b"MZ", "application/x-msdownload")})
+    r = client.post(
+        f"/api/cars/{car['id']}/documents",
+        files={"file": ("x.exe", b"MZ", "application/x-msdownload")},
+    )
     assert r.status_code == 422
     assert client.delete(f"/api/documents/{doc['id']}").status_code == 204
     assert not stored[0].exists()

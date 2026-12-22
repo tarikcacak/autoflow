@@ -1,3 +1,5 @@
+from typing import Annotated
+
 from fastapi import APIRouter, File, UploadFile
 from fastapi.responses import FileResponse
 
@@ -14,10 +16,25 @@ def list_documents(car_id: int, conn: Conn):
 
 
 @router.post("/cars/{car_id}/documents", status_code=201)
-async def upload(car_id: int, conn: Conn, now: Now, uploads: Uploads, ops: Files, file: UploadFile = File(...)):
+async def upload(
+    car_id: int,
+    conn: Conn,
+    now: Now,
+    uploads: Uploads,
+    ops: Files,
+    file: Annotated[UploadFile, File()],
+):
     content = await file.read(files.MAX_BYTES + 1)
-    return files.save_upload(conn, uploads, car_id, file.filename or "file", file.content_type or "", content, now,
-                             on_rollback=ops.on_rollback)
+    return files.save_upload(
+        conn,
+        uploads,
+        car_id,
+        file.filename or "file",
+        file.content_type or "",
+        content,
+        now,
+        on_rollback=ops.on_rollback,
+    )
 
 
 @router.get("/documents/{doc_id}/file")
@@ -25,8 +42,17 @@ def get_file(doc_id: int, conn: Conn, uploads: Uploads):
     path, d = files.file_path(conn, uploads, doc_id)
     if not path.exists():
         raise NotFound("The file is missing from the uploads folder.")
-    disposition = "inline" if d["content_type"].startswith("image/") or d["content_type"] == "application/pdf" else "attachment"
-    return FileResponse(path, media_type=d["content_type"], filename=d["original_name"], content_disposition_type=disposition)
+    disposition = (
+        "inline"
+        if d["content_type"].startswith("image/") or d["content_type"] == "application/pdf"
+        else "attachment"
+    )
+    return FileResponse(
+        path,
+        media_type=d["content_type"],
+        filename=d["original_name"],
+        content_disposition_type=disposition,
+    )
 
 
 @router.delete("/documents/{doc_id}", status_code=204)

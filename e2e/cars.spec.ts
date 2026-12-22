@@ -1,7 +1,10 @@
 import { expect, test } from "@playwright/test";
 import { randomVin, supplier } from "./helpers";
 
-test("add a car with its purchase cost in six fields, then find it by VIN", async ({ page, request }) => {
+test("add a car with its purchase cost in six fields, then find it by VIN", async ({
+  page,
+  request,
+}) => {
   const sup = await supplier(request);
   const vin = randomVin("TMB");
   await page.goto("/");
@@ -39,7 +42,9 @@ test("the add car form explains what is wrong", async ({ page }) => {
   await dialog.getByLabel("VIN").fill("WVWZZZ1KZAW12345O");
   await dialog.getByRole("button", { name: "Add car" }).click();
   await expect(dialog.getByText("Enter the make.")).toBeVisible();
-  await expect(dialog.getByText("A VIN has 17 letters and digits, without I, O or Q.")).toBeVisible();
+  await expect(
+    dialog.getByText("A VIN has 17 letters and digits, without I, O or Q."),
+  ).toBeVisible();
   await dialog.getByLabel("Currency").selectOption("BAM");
   await expect(dialog.getByText("1.95583 KM = €1")).toBeVisible();
 });

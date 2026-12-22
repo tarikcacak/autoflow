@@ -6,7 +6,9 @@ import { customer, ok } from "./helpers";
 const box = async (page: import("@playwright/test").Page, selector: string) =>
   (await page.locator(selector).first().boundingBox())!;
 
-test("the shell keeps the mockup's sizes: 16px root, 28/36px page padding, 38px nav items", async ({ page }) => {
+test("the shell keeps the mockup's sizes: 16px root, 28/36px page padding, 38px nav items", async ({
+  page,
+}) => {
   await page.goto("/");
   await expect(page.getByTestId("money-tied-up")).toBeVisible();
   const sizes = await page.evaluate(() => ({
@@ -29,12 +31,17 @@ test("pipeline lanes reach the bottom of the window, with 41px phase tabs", asyn
   expect(Math.abs(tab.height - 41)).toBeLessThanOrEqual(1); // text line heights land on sub-pixels
 });
 
-test("a follow-up without a car shows its note instead of a placeholder", async ({ page, request }) => {
+test("a follow-up without a car shows its note instead of a placeholder", async ({
+  page,
+  request,
+}) => {
   const c = await customer(request, `Design Lead ${Date.now()}`);
   const today = new Date().toISOString().slice(0, 10);
-  await ok(await request.post("/api/leads", {
-    data: { customer_id: c.id, follow_up_on: today, notes: "Any estate under €20,000" },
-  }));
+  await ok(
+    await request.post("/api/leads", {
+      data: { customer_id: c.id, follow_up_on: today, notes: "Any estate under €20,000" },
+    }),
+  );
   await page.goto("/");
   const row = page.locator("[aria-labelledby=fu-h] a", { hasText: c.name });
   await expect(row).toContainText("Any estate under €20,000");

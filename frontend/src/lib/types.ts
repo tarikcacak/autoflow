@@ -3,11 +3,19 @@ export type Money = { cents: number; currency: Currency };
 export type MoneyIn = Money & { rate?: string | null };
 
 export type StageKey =
-  | "sourcing" | "purchased" | "paid"
-  | "awaiting_pickup" | "in_transit" | "arrived"
-  | "customs" | "inspection"
+  | "sourcing"
+  | "purchased"
+  | "paid"
+  | "awaiting_pickup"
+  | "in_transit"
+  | "arrived"
+  | "customs"
+  | "inspection"
   | "reconditioning"
-  | "listed" | "reserved" | "sold" | "delivered";
+  | "listed"
+  | "reserved"
+  | "sold"
+  | "delivered";
 export type PhaseKey = "buying" | "shipping" | "clearing" | "preparing" | "selling";
 
 export type Actions = {
@@ -40,9 +48,21 @@ export type Card = {
 };
 
 export type BoardStage = {
-  key: StageKey; label: string; phase: PhaseKey; limit: number | null; count: number; stuck: number; cars: Card[];
+  key: StageKey;
+  label: string;
+  phase: PhaseKey;
+  limit: number | null;
+  count: number;
+  stuck: number;
+  cars: Card[];
 };
-export type BoardPhase = { key: PhaseKey; label: string; count: number; stuck: number; stages: StageKey[] };
+export type BoardPhase = {
+  key: PhaseKey;
+  label: string;
+  count: number;
+  stuck: number;
+  stages: StageKey[];
+};
 export type Board = { phases: BoardPhase[]; stages: BoardStage[] };
 
 export type Car = {
@@ -79,36 +99,78 @@ export type Car = {
 export type Page<T> = { items: T[]; total: number };
 
 export type TimelineEvent = {
-  id: number; at: string; kind: "move" | "cancel" | "drop" | "restore";
-  from_stage: StageKey | null; from_label: string | null; to_stage: StageKey | null; to_label: string | null;
-  note: string | null; shipment: { id: number; reference: string } | null;
+  id: number;
+  at: string;
+  kind: "move" | "cancel" | "drop" | "restore";
+  from_stage: StageKey | null;
+  from_label: string | null;
+  to_stage: StageKey | null;
+  to_label: string | null;
+  note: string | null;
+  shipment: { id: number; reference: string } | null;
 };
 
 export type Cost = {
-  id: number; car_id: number; category: string; description: string | null; amount: Money; rate_to_eur: string;
-  eur: Money; vat_reclaimable: boolean | null; incurred_on: string | null; counts_in_landed_cost: boolean;
+  id: number;
+  car_id: number;
+  category: string;
+  description: string | null;
+  amount: Money;
+  rate_to_eur: string;
+  eur: Money;
+  vat_reclaimable: boolean | null;
+  incurred_on: string | null;
+  counts_in_landed_cost: boolean;
 };
 
 export type Financials = {
-  landed_cost: Money; by_category: Record<string, Money>; reclaimable_vat: Money;
-  sale_price: Money | null; sale_vat: Money | null; net_sale: Money | null; profit: Money | null; margin: string | null;
+  landed_cost: Money;
+  by_category: Record<string, Money>;
+  reclaimable_vat: Money;
+  sale_price: Money | null;
+  sale_vat: Money | null;
+  net_sale: Money | null;
+  profit: Money | null;
+  margin: string | null;
 };
 
 export type Sale = {
-  id: number; car_id: number; customer: { id: number; name: string } | null;
-  status: "reserved" | "sold" | "cancelled"; deposit: Money | null; reserved_on: string | null;
-  sale_price: Money | null; sale_vat: Money | null; net_sale: Money | null; sold_on: string | null;
-  delivered_on: string | null; cancelled_on: string | null; deposit_outcome: "kept" | "refunded" | null; notes: string | null;
+  id: number;
+  car_id: number;
+  customer: { id: number; name: string } | null;
+  status: "reserved" | "sold" | "cancelled";
+  deposit: Money | null;
+  reserved_on: string | null;
+  sale_price: Money | null;
+  sale_vat: Money | null;
+  net_sale: Money | null;
+  sold_on: string | null;
+  delivered_on: string | null;
+  cancelled_on: string | null;
+  deposit_outcome: "kept" | "refunded" | null;
+  notes: string | null;
 };
 
 export type Doc = {
-  id: number; car_id: number; kind: "photo" | "document"; original_name: string; content_type: string;
-  size_bytes: number; created_at: string; url: string;
+  id: number;
+  car_id: number;
+  kind: "photo" | "document";
+  original_name: string;
+  content_type: string;
+  size_bytes: number;
+  created_at: string;
+  url: string;
 };
 
 export type Lead = {
-  id: number; customer: { id: number; name: string }; car: { id: number; label: string } | null;
-  status: string; follow_up_on: string | null; due: boolean; overdue: boolean; notes: string | null;
+  id: number;
+  customer: { id: number; name: string };
+  car: { id: number; label: string } | null;
+  status: string;
+  follow_up_on: string | null;
+  due: boolean;
+  overdue: boolean;
+  notes: string | null;
 };
 
 export type StuckCard = Card & { stage_label: string; phase: PhaseKey };
@@ -130,23 +192,75 @@ export type Dashboard = {
 };
 
 export type Supplier = {
-  id: number; name: string; kind: string; country: string | null; contact_name: string | null; phone: string | null;
-  email: string | null; notes: string | null; car_count?: number;
-  cars?: { id: number; vin: string | null; make: string; model: string; year: number | null; stage: StageKey; stage_label: string; status: string }[];
+  id: number;
+  name: string;
+  kind: string;
+  country: string | null;
+  contact_name: string | null;
+  phone: string | null;
+  email: string | null;
+  notes: string | null;
+  car_count?: number;
+  cars?: {
+    id: number;
+    vin: string | null;
+    make: string;
+    model: string;
+    year: number | null;
+    stage: StageKey;
+    stage_label: string;
+    status: string;
+  }[];
 };
 
 export type Customer = {
-  id: number; name: string; phone: string | null; email: string | null; city: string | null; notes: string | null;
+  id: number;
+  name: string;
+  phone: string | null;
+  email: string | null;
+  city: string | null;
+  notes: string | null;
   leads?: Lead[];
-  purchases?: { sale_id: number; car_id: number; car: string; vin: string | null; status: string; stage_label: string;
-    reserved_on: string | null; sold_on: string | null; sale_price: Money | null; net_sale: Money | null }[];
+  purchases?: {
+    sale_id: number;
+    car_id: number;
+    car: string;
+    vin: string | null;
+    status: string;
+    stage_label: string;
+    reserved_on: string | null;
+    sold_on: string | null;
+    sale_price: Money | null;
+    net_sale: Money | null;
+  }[];
 };
 
 export type Shipment = {
-  id: number; reference: string; mode: "truck" | "container"; carrier: string | null; tracking_number: string | null;
-  origin: string | null; destination: string | null; departed_on: string | null; expected_arrival_on: string | null;
-  arrived_on: string | null; stage: StageKey; stage_label: string; open: boolean; notes: string | null; car_count: number;
-  cars?: { id: number; vin: string | null; make: string; model: string; year: number | null; stage: StageKey; stage_label: string; location: string | null }[];
+  id: number;
+  reference: string;
+  mode: "truck" | "container";
+  carrier: string | null;
+  tracking_number: string | null;
+  origin: string | null;
+  destination: string | null;
+  departed_on: string | null;
+  expected_arrival_on: string | null;
+  arrived_on: string | null;
+  stage: StageKey;
+  stage_label: string;
+  open: boolean;
+  notes: string | null;
+  car_count: number;
+  cars?: {
+    id: number;
+    vin: string | null;
+    make: string;
+    model: string;
+    year: number | null;
+    stage: StageKey;
+    stage_label: string;
+    location: string | null;
+  }[];
 };
 
 export type Settings = {

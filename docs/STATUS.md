@@ -4,7 +4,7 @@ The AutoFlow MVP from `docs/changes/mvp/plan.md` is built (phases 0–8), and `n
 
 ## How to run it
 
-You need Node.js 24 or later, [uv](https://docs.astral.sh/uv/) and Google Chrome (Chrome is only used by the end-to-end tests). uv installs Python 3.12 by itself.
+You need Node.js 24 or later, [uv](https://docs.astral.sh/uv/) and Google Chrome (Chrome is only used by the end-to-end tests). uv installs Python 3.12 by itself. `npm run check` also needs [gitleaks](https://github.com/gitleaks/gitleaks) (`brew install gitleaks`).
 
 ```bash
 npm install          # once
@@ -18,6 +18,9 @@ Open http://127.0.0.1:5173. On the first start the database is new, so it is fil
 |---------|--------------|
 | `npm run dev` | Starts the backend and the frontend together |
 | `npm test` | Runs all three suites (pytest, Vitest, Playwright with Chrome) even if one fails, prints a PASS/FAIL summary and exits non-zero if any test failed. Needs nothing else running, and never touches `data/` |
+| `npm run check` | Runs every check even if one fails and prints a PASS/FAIL summary: Prettier, ESLint and tsc for the frontend, ruff format, ruff check and ty for the backend, complexity at most 15 per function, gitleaks, and `npm test` with at least 80% unit test coverage |
+| `npm run check:quick` | The same without the end-to-end tests |
+| `npm run format` | Fixes the formatting (Prettier for the frontend, ruff format for the backend) |
 | `npm run seed` | Resets the database to the sample data. **Refuses** if the database holds any real (non-sample) record |
 | `npm run seed -- --force` | Resets even when real data exists. Everything is replaced |
 | `npm run seed -- --empty` | A clean, empty database for real use (add `--force` if real data exists) |
@@ -100,6 +103,14 @@ No Important findings. The two non-blocking ones are fixed, with tests in `backe
 - **A complete backup whose time can't be saved now says so.** The zip is kept, and the command reports that Settings still shows the previous backup. Before, this ended in a traceback. Database errors during the copy also get the plain "backup failed" message.
 - `docs/spec.md` (concerns 2, 3 and 4, and Settings) and `docs/plan.md` (Proof and Risks) now describe how Remove sample data, the same-machine checks, sale edits and backups behave.
 - `test_remove_sample_data_keeps_real_rows` expected a real lead to lose its sample car. It now expects the car to be kept as a real car, with the lead still pointing at it. Its other checks are unchanged.
+
+## Code checks (2026-12-22)
+
+- `npm run check` runs Prettier, ESLint (typescript-eslint, React Hooks, jsx-a11y, complexity at most 15) and tsc for the frontend, ruff format, ruff check (with C901 at most 15) and ty for the backend, gitleaks over the working tree and git history (the git-ignored `.env` is allowed, `.gitleaks.toml`), then `npm test`. `npm run check:quick` skips the end-to-end tests. `npm run format` fixes the formatting. ESLint has its own npm project in `tools/lint/` (installed by `npm install`) because typescript-eslint needs TypeScript 6.
+- `npm test` now fails if unit test coverage is below 80% (statements, branches, functions and lines for the frontend, counted over every file in `frontend/src`).
+- Fixed what the checks found, with no suppressions: the old `eslint-disable` and `noqa` comments are gone too. Complex functions were split (`seed_sample`, `create_app`, `_validate_fields`, `Inventory`, `ShipmentDetail`, `Overview`, `LeadDialog`); `autoFocus` became Radix/react-hook-form focus on open; Settings no longer sets state in an effect or reads the clock during render; Customers' clickable leads are buttons; the search box options are focusable with `aria-activedescendant`; react-hook-form `watch` became `useWatch` where flagged; inserts use `RETURNING id` (`db.insert_row`).
+- Frontend unit tests went from 80 to 373 (coverage from 12% to over 98%), with a shared harness in `frontend/src/test/` (`renderWithApp`, `mockApi`, builders). Tests: 109 pytest, 373 Vitest, 16 Playwright.
+- Left as is: ESLint warns that React Compiler skips `useReactTable` in Inventory (TanStack Table has no compiler-safe API). It is a warning, so the check passes.
 
 ## Still open
 

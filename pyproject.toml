@@ -16,6 +16,9 @@ dependencies = [
 dev = [
     "httpx2>=2.18.1",
     "pytest>=8",
+    "pytest-cov>=7.1.0",
+    "ruff>=0.17.8",
+    "ty>=1.5.0",
 ]
 
 [tool.uv]
@@ -25,3 +28,22 @@ package = false
 testpaths = ["backend/tests"]
 pythonpath = ["backend"]
 addopts = "-q"
+
+[tool.ruff]
+line-length = 100
+src = ["backend"]
+
+[tool.ruff.lint]
+extend-select = ["C901"]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 15
+
+[tool.ty.src]
+include = ["backend"]
+
+[tool.ty.environment]
+extra-paths = ["backend"]
+
+[tool.coverage.run]
+source = ["backend/app"]

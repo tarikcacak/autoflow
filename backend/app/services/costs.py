@@ -8,8 +8,8 @@ from sqlalchemy.engine import Connection
 from app import db
 from app.errors import Invalid
 from app.money import eur, margin_percent, money, to_eur_cents
-from app.stages import STAGE_KEYS, RuleError
 from app.services.common import get_row, money_in, net_sale_eur, open_sale
+from app.stages import STAGE_KEYS, RuleError
 
 CATEGORIES = ("purchase", "transport", "customs_duty", "vat", "repair", "other")
 
@@ -33,7 +33,9 @@ def cost_out(c: dict) -> dict:
 def list_costs(conn: Connection, car_id: int) -> list[dict]:
     get_row(conn, db.cars, car_id, "Car")
     rows = conn.execute(
-        select(db.costs).where(db.costs.c.car_id == car_id).order_by(db.costs.c.incurred_on, db.costs.c.id)
+        select(db.costs)
+        .where(db.costs.c.car_id == car_id)
+        .order_by(db.costs.c.incurred_on, db.costs.c.id)
     ).mappings()
     return [cost_out(dict(r)) for r in rows]
 
@@ -76,11 +78,16 @@ def _guard_purchase(conn: Connection, cost: dict, removing: bool) -> None:
         return
     others = conn.execute(
         select(db.costs.c.id).where(
-            db.costs.c.car_id == cost["car_id"], db.costs.c.category == "purchase", db.costs.c.id != cost["id"]
+            db.costs.c.car_id == cost["car_id"],
+            db.costs.c.category == "purchase",
+            db.costs.c.id != cost["id"],
         )
     ).first()
     if not others:
-        raise RuleError("This car is past Purchased, so it needs a purchase cost. Add another one first.", "purchase_required")
+        raise RuleError(
+            "This car is past Purchased, so it needs a purchase cost. Add another one first.",
+            "purchase_required",
+        )
 
 
 def add_cost(conn: Connection, car_id: int, data: dict, now: datetime) -> dict:
@@ -89,9 +96,7 @@ def add_cost(conn: Connection, car_id: int, data: dict, now: datetime) -> dict:
     values.setdefault("incurred_on", now.date())
     if values.get("incurred_on") is None:
         values["incurred_on"] = now.date()
-    cid = conn.execute(
-        db.costs.insert().values(car_id=car_id, created_at=now, updated_at=now, **values)
-    ).inserted_primary_key[0]
+    cid = db.insert_row(conn, db.costs, car_id=car_id, created_at=now, updated_at=now, **values)
     return cost_out(get_row(conn, db.costs, cid, "Cost"))
 
 

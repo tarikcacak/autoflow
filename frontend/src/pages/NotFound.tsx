@@ -8,7 +8,11 @@ export function NotFound() {
       <PageHeader title="Page not found" />
       <div className="panel">
         <Empty>There is nothing at this address.</Empty>
-        <div className="text-center"><Link className="btn ghost" to="/">Go to the dashboard</Link></div>
+        <div className="text-center">
+          <Link className="btn ghost" to="/">
+            Go to the dashboard
+          </Link>
+        </div>
       </div>
     </>
   );

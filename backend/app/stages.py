@@ -3,6 +3,7 @@
 These rules live only here and in the services that call them. Pure functions, no database.
 """
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date, datetime
 
@@ -105,38 +106,65 @@ class CarFacts:
 
 
 def shipment_lock_message(reference: str) -> str:
-    return f"This car is in shipment {reference}. Move the shipment, or remove the car from it first."
+    return (
+        f"This car is in shipment {reference}. Move the shipment, or remove the car from it first."
+    )
+
+
+def _purchased_problem(f: CarFacts) -> str | None:
+    missing = [
+        name
+        for name, value in (
+            ("VIN", f.vin),
+            ("make", f.make),
+            ("model", f.model),
+            ("year", f.year),
+            ("supplier", f.supplier_id),
+        )
+        if not value
+    ]
+    if missing:
+        return f"Add the {', '.join(missing)} before moving to Purchased."
+    return None
+
+
+def _paid_problem(f: CarFacts) -> str | None:
+    if not f.has_purchase_cost:
+        return "Add a purchase cost before moving to Paid."
+    return None
+
+
+def _reserved_problem(f: CarFacts) -> str | None:
+    if not (f.sale_customer_id and f.sale_deposit_cents is not None and f.sale_reserved_on):
+        return "Fill in the reservation (customer, deposit and date) to move to Reserved."
+    return None
+
+
+def _sold_problem(f: CarFacts) -> str | None:
+    if f.sale_price_cents is None or f.sale_vat_cents is None or not f.sale_sold_on:
+        return "Fill in the sale (price, VAT and date) to move to Sold."
+    return None
+
+
+def _delivered_problem(f: CarFacts) -> str | None:
+    if not f.sale_delivered_on:
+        return "Set the delivery date to move to Delivered."
+    return None
+
+
+ENTRY_CHECKS: dict[str, Callable[[CarFacts], str | None]] = {
+    "purchased": _purchased_problem,
+    "paid": _paid_problem,
+    "reserved": _reserved_problem,
+    "sold": _sold_problem,
+    "delivered": _delivered_problem,
+}
 
 
 def entry_problem(to_stage: str, f: CarFacts) -> str | None:
     """Why a car can't enter `to_stage` yet, or None when it can."""
-    if to_stage == "purchased":
-        missing = [
-            name
-            for name, value in (
-                ("VIN", f.vin),
-                ("make", f.make),
-                ("model", f.model),
-                ("year", f.year),
-                ("supplier", f.supplier_id),
-            )
-            if not value
-        ]
-        if missing:
-            return f"Add the {', '.join(missing)} before moving to Purchased."
-    elif to_stage == "paid":
-        if not f.has_purchase_cost:
-            return "Add a purchase cost before moving to Paid."
-    elif to_stage == "reserved":
-        if not (f.sale_customer_id and f.sale_deposit_cents is not None and f.sale_reserved_on):
-            return "Fill in the reservation (customer, deposit and date) to move to Reserved."
-    elif to_stage == "sold":
-        if f.sale_price_cents is None or f.sale_vat_cents is None or not f.sale_sold_on:
-            return "Fill in the sale (price, VAT and date) to move to Sold."
-    elif to_stage == "delivered":
-        if not f.sale_delivered_on:
-            return "Set the delivery date to move to Delivered."
-    return None
+    check = ENTRY_CHECKS.get(to_stage)
+    return check(f) if check else None
 
 
 def check_move(f: CarFacts, to_stage: str) -> str:
@@ -165,7 +193,9 @@ def check_move(f: CarFacts, to_stage: str) -> str:
 
 def check_cancel(f: CarFacts) -> None:
     if f.status == "dropped" or f.stage not in ("reserved", "sold"):
-        raise RuleError("Only a reserved or sold car can have its deal cancelled.", "not_cancellable")
+        raise RuleError(
+            "Only a reserved or sold car can have its deal cancelled.", "not_cancellable"
+        )
     if f.locked_by_shipment:
         raise RuleError(shipment_lock_message(f.locked_by_shipment), "shipment_lock")
 
@@ -184,9 +214,14 @@ def check_restore(f: CarFacts) -> None:
 
 def check_delete(stage: str, status: str, has_records: bool) -> None:
     if stage != "sourcing":
-        raise RuleError("Only a car in Sourcing can be deleted. Other cars are kept for their history.", "not_deletable")
+        raise RuleError(
+            "Only a car in Sourcing can be deleted. Other cars are kept for their history.",
+            "not_deletable",
+        )
     if has_records:
-        raise RuleError("This car has costs, documents or a sale. It is kept for its history.", "not_deletable")
+        raise RuleError(
+            "This car has costs, documents or a sale. It is kept for its history.", "not_deletable"
+        )
 
 
 def allowed_actions(f: CarFacts) -> dict:
@@ -216,12 +251,11 @@ def check_shipment_move(current: str, to_stage: str, car_stages: list[str], refe
         raise RuleError(f"Shipment {reference} is already {STAGE_LABEL[to_stage]}.", "same_stage")
     if abs(ti - ci) != 1:
         raise RuleError("A shipment moves one stage at a time.", "skip")
-    if current == "arrived":
-        if any(index(s) > index("arrived") for s in car_stages):
-            raise RuleError(
-                f"Shipment {reference} can't move back: a car has already moved on past Arrived.",
-                "shipment_moved_on",
-            )
+    if current == "arrived" and any(index(s) > index("arrived") for s in car_stages):
+        raise RuleError(
+            f"Shipment {reference} can't move back: a car has already moved on past Arrived.",
+            "shipment_moved_on",
+        )
     if any(s != current for s in car_stages):
         raise RuleError(
             f"Every car in shipment {reference} must be in {STAGE_LABEL[current]} to move it.",

@@ -20,18 +20,22 @@ const NAV: [string, string, string][] = [
   ["/suppliers", "suppliers", "Suppliers"],
 ];
 
+const SEARCH_RESULTS_ID = "search-results";
+const searchOptionId = (carId: number) => `search-option-${carId}`;
+
 const AddCarCtx = createContext<() => void>(() => {});
 export const useAddCar = () => useContext(AddCarCtx);
 
 export function Layout() {
   const [addOpen, setAddOpen] = useState(false);
-  const [menuOpen, setMenuOpen] = useState(false);
-  const loc = useLocation();
-  useEffect(() => setMenuOpen(false), [loc.pathname]);
+  const { pathname } = useLocation();
+  const [menuPath, setMenuPath] = useState<string | null>(null);
+  const menuOpen = menuPath === pathname;
+  const toggleMenu = () => setMenuPath(menuOpen ? null : pathname);
   return (
     <AddCarCtx.Provider value={() => setAddOpen(true)}>
       <div className="min-h-screen md:flex">
-        <Sidebar open={menuOpen} onToggle={() => setMenuOpen((o) => !o)} />
+        <Sidebar open={menuOpen} onToggle={toggleMenu} />
         <main className="flex-1 min-w-0 flex flex-col gap-6 px-4 py-5 md:px-8 md:py-7 lg:px-9">
           <Outlet />
         </main>
@@ -44,7 +48,10 @@ export function Layout() {
 function Logo() {
   return (
     <div className="flex items-center gap-[10px] font-bold text-[17px] text-white">
-      <span className="w-8 h-8 rounded-[9px] grid place-items-center" style={{ background: "var(--sea-green)", color: "var(--midnight)" }}>
+      <span
+        className="w-8 h-8 rounded-[9px] grid place-items-center"
+        style={{ background: "var(--sea-green)", color: "var(--midnight)" }}
+      >
         <Icon name="car" className="!w-[22px] !h-[22px] [stroke-width:2]" />
       </span>
       {APP_NAME}
@@ -58,10 +65,19 @@ function Sidebar({ open, onToggle }: { open: boolean; onToggle: () => void }) {
   const links = (
     <>
       {NAV.map(([to, icon, label]) => (
-        <NavLink key={to} to={to} end={to === "/"} className={({ isActive }) => `side-nav ${isActive ? "active" : ""}`}>
+        <NavLink
+          key={to}
+          to={to}
+          end={to === "/"}
+          className={({ isActive }) => `side-nav ${isActive ? "active" : ""}`}
+        >
           <Icon name={icon} />
           {label}
-          {to === "/" && stuck > 0 && <span className="cnt" aria-label={`${stuck} stuck cars`}>{stuck}</span>}
+          {to === "/" && stuck > 0 && (
+            <span className="cnt" aria-label={`${stuck} stuck cars`}>
+              {stuck}
+            </span>
+          )}
         </NavLink>
       ))}
     </>
@@ -75,9 +91,16 @@ function Sidebar({ open, onToggle }: { open: boolean; onToggle: () => void }) {
   return (
     <>
       {/* Laptop: a fixed sidebar. */}
-      <aside className="hidden md:flex w-[220px] flex-none flex-col gap-[2px] px-[14px] py-[22px] sticky top-0 h-screen" style={{ background: "var(--side)" }}>
-        <div className="px-[10px] pb-[26px]"><Logo /></div>
-        <nav className="flex flex-col gap-[2px]" aria-label="Main">{links}</nav>
+      <aside
+        className="hidden md:flex w-[220px] flex-none flex-col gap-[2px] px-[14px] py-[22px] sticky top-0 h-screen"
+        style={{ background: "var(--side)" }}
+      >
+        <div className="px-[10px] pb-[26px]">
+          <Logo />
+        </div>
+        <nav className="flex flex-col gap-[2px]" aria-label="Main">
+          {links}
+        </nav>
         <div className="flex-1" />
         {settings}
       </aside>
@@ -85,7 +108,13 @@ function Sidebar({ open, onToggle }: { open: boolean; onToggle: () => void }) {
       <div className="md:hidden sticky top-0 z-30" style={{ background: "var(--side)" }}>
         <div className="flex items-center justify-between px-4 py-3">
           <Logo />
-          <button className="btn small" style={{ background: "rgb(205 216 219 / 10%)", color: "#fff" }} onClick={onToggle} aria-expanded={open} aria-label="Menu">
+          <button
+            className="btn small"
+            style={{ background: "rgb(205 216 219 / 10%)", color: "#fff" }}
+            onClick={onToggle}
+            aria-expanded={open}
+            aria-label="Menu"
+          >
             <Icon name={open ? "x" : "menu"} />
             {stuck > 0 && !open && <span className="badge stuck !px-2 !py-0">{stuck}</span>}
           </button>
@@ -101,7 +130,15 @@ function Sidebar({ open, onToggle }: { open: boolean; onToggle: () => void }) {
   );
 }
 
-export function PageHeader({ title, sub, actions }: { title: ReactNode; sub?: ReactNode; actions?: ReactNode }) {
+export function PageHeader({
+  title,
+  sub,
+  actions,
+}: {
+  title: ReactNode;
+  sub?: ReactNode;
+  actions?: ReactNode;
+}) {
   const addCar = useAddCar();
   return (
     <header className="flex flex-wrap items-center gap-3 md:gap-[14px]">
@@ -121,13 +158,18 @@ export function PageHeader({ title, sub, actions }: { title: ReactNode; sub?: Re
 }
 
 export function ThemeToggle() {
-  const [theme, setTheme] = useState<Theme>(() => (document.documentElement.classList.contains("dark") ? "dark" : initialTheme()));
+  const [theme, setTheme] = useState<Theme>(() =>
+    document.documentElement.classList.contains("dark") ? "dark" : initialTheme(),
+  );
   const next: Theme = theme === "dark" ? "light" : "dark";
   return (
     <button
       className="w-10 h-10 rounded-[10px] grid place-items-center text-ink"
       style={{ background: "var(--panel)", boxShadow: "var(--shadow)" }}
-      onClick={() => { applyTheme(next); setTheme(next); }}
+      onClick={() => {
+        applyTheme(next);
+        setTheme(next);
+      }}
       aria-label={`Switch to ${next} mode`}
       title={`Switch to ${next} mode`}
       data-theme={theme}
@@ -151,10 +193,12 @@ function GlobalSearch() {
     enabled: term.length >= 2,
     staleTime: 5000,
   });
-  const items = term.length >= 2 ? results.data?.items ?? [] : [];
+  const items = term.length >= 2 ? (results.data?.items ?? []) : [];
 
   useEffect(() => {
-    const close = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
+    const close = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    };
     document.addEventListener("mousedown", close);
     return () => document.removeEventListener("mousedown", close);
   }, []);
@@ -167,7 +211,10 @@ function GlobalSearch() {
 
   return (
     <div ref={ref} className="relative w-full sm:w-[300px] lg:w-[340px] order-last sm:order-none">
-      <div className="flex items-center gap-[10px] rounded-[10px] px-[14px] py-[10px] text-muted" style={{ background: "var(--panel)", boxShadow: "var(--shadow)" }}>
+      <div
+        className="flex items-center gap-[10px] rounded-[10px] px-[14px] py-[10px] text-muted"
+        style={{ background: "var(--panel)", boxShadow: "var(--shadow)" }}
+      >
         <Icon name="search" />
         <input
           className="bg-transparent border-0 outline-none flex-1 min-w-0 text-ink placeholder:text-muted"
@@ -175,36 +222,64 @@ function GlobalSearch() {
           aria-label="Search cars by VIN, make or model"
           role="combobox"
           aria-expanded={open && items.length > 0}
-          aria-controls="search-results"
+          aria-controls={SEARCH_RESULTS_ID}
+          aria-activedescendant={items[active] ? searchOptionId(items[active].id) : undefined}
           value={q}
-          onChange={(e) => { setQ(e.target.value); setOpen(true); setActive(0); }}
+          onChange={(e) => {
+            setQ(e.target.value);
+            setOpen(true);
+            setActive(0);
+          }}
           onFocus={() => setOpen(true)}
           onKeyDown={(e) => {
-            if (e.key === "ArrowDown") { e.preventDefault(); setActive((a) => Math.min(a + 1, items.length - 1)); }
-            if (e.key === "ArrowUp") { e.preventDefault(); setActive((a) => Math.max(a - 1, 0)); }
+            if (e.key === "ArrowDown") {
+              e.preventDefault();
+              setActive((a) => Math.min(a + 1, items.length - 1));
+            }
+            if (e.key === "ArrowUp") {
+              e.preventDefault();
+              setActive((a) => Math.max(a - 1, 0));
+            }
             if (e.key === "Enter" && items[active]) go(items[active]);
             if (e.key === "Escape") setOpen(false);
           }}
         />
       </div>
       {open && term.length >= 2 && (
-        <div id="search-results" role="listbox" className="menu absolute left-0 right-0 top-[calc(100%+6px)]">
-          {items.length === 0 && !results.isFetching && <div className="px-3 py-2 text-muted text-[13px]">No cars match “{term}”.</div>}
+        <div
+          id={SEARCH_RESULTS_ID}
+          role="listbox"
+          className="menu absolute left-0 right-0 top-[calc(100%+6px)]"
+        >
+          {items.length === 0 && !results.isFetching && (
+            <div className="px-3 py-2 text-muted text-[13px]">No cars match “{term}”.</div>
+          )}
           {items.map((c, i) => (
             <div
               key={c.id}
+              id={searchOptionId(c.id)}
               role="option"
+              tabIndex={-1}
               aria-selected={i === active}
               className="menu-item"
               data-highlighted={i === active ? "" : undefined}
               onMouseEnter={() => setActive(i)}
-              onMouseDown={(e) => { e.preventDefault(); go(c); }}
+              onMouseDown={(e) => {
+                e.preventDefault();
+                go(c);
+              }}
             >
               <div className="flex-1 min-w-0">
-                <div className="font-semibold text-strong truncate">{c.make} {c.model} <span className="text-muted font-normal">{c.year}</span></div>
+                <div className="font-semibold text-strong truncate">
+                  {c.make} {c.model} <span className="text-muted font-normal">{c.year}</span>
+                </div>
                 <div className="mono text-[12px] text-muted">{c.vin ?? "No VIN yet"}</div>
               </div>
-              {c.status === "dropped" ? <span className="badge neutral">Dropped</span> : <StageBadge stage={c.stage} short />}
+              {c.status === "dropped" ? (
+                <span className="badge neutral">Dropped</span>
+              ) : (
+                <StageBadge stage={c.stage} short />
+              )}
             </div>
           ))}
         </div>
