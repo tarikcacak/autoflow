@@ -31,10 +31,12 @@ export const SHIPMENT_STAGES: StageKey[] = ["awaiting_pickup", "in_transit", "ar
 
 const index = (s: StageKey) => STAGES.findIndex((x) => x.key === s);
 
-export const stageLabel = (s: StageKey | null | undefined) => (s ? STAGES[index(s)]?.label ?? s : "");
+export const stageLabel = (s: StageKey | null | undefined) =>
+  s ? (STAGES[index(s)]?.label ?? s) : "";
 export const phaseOf = (s: StageKey): PhaseKey => STAGES[index(s)].phase;
 export const phaseLabel = (p: PhaseKey) => PHASES.find((x) => x.key === p)!.label;
-export const stagesOf = (p: PhaseKey): StageKey[] => STAGES.filter((s) => s.phase === p).map((s) => s.key);
+export const stagesOf = (p: PhaseKey): StageKey[] =>
+  STAGES.filter((s) => s.phase === p).map((s) => s.key);
 
 export function nextStage(s: StageKey): StageKey | null {
   const i = index(s);

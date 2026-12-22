@@ -1,7 +1,5 @@
 """Errors the services raise. The API turns them into {"error": {"code", "message", "fields"?}}."""
 
-from app.stages import RuleError  # noqa: F401  (409)
-
 
 class NotFound(Exception):
     def __init__(self, message: str):

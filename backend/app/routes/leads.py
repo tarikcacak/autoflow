@@ -8,10 +8,23 @@ router = APIRouter(tags=["leads"])
 
 
 @router.get("/leads")
-def list_(conn: Conn, now: Now, status: str | None = None, overdue: bool | None = None, due: bool | None = None,
-          customer_id: int | None = None, car_id: int | None = None, q: str | None = None, sort: str | None = None,
-          order: Order = "asc", page: PageNo = 1, page_size: PageSize = 25):
-    return people.list_leads(conn, now, status, overdue, due, customer_id, car_id, q, sort, order, page, page_size)
+def list_(
+    conn: Conn,
+    now: Now,
+    status: str | None = None,
+    overdue: bool | None = None,
+    due: bool | None = None,
+    customer_id: int | None = None,
+    car_id: int | None = None,
+    q: str | None = None,
+    sort: str | None = None,
+    order: Order = "asc",
+    page: PageNo = 1,
+    page_size: PageSize = 25,
+):
+    return people.list_leads(
+        conn, now, status, overdue, due, customer_id, car_id, q, sort, order, page, page_size
+    )
 
 
 @router.post("/leads", status_code=201)

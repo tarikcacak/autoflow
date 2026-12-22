@@ -1,3 +1,4 @@
+from dataclasses import replace
 from datetime import date, datetime, timedelta
 
 import pytest
@@ -19,27 +20,58 @@ from app.stages import (
 NOW = datetime(2026, 12, 21, 9, 0)
 
 
-def ready(stage, **kw):
-    base = dict(
-        stage=stage, vin="WVWZZZ1KZAW123456", make="VW", model="Golf", year=2019, supplier_id=1,
-        has_purchase_cost=True, sale_customer_id=1, sale_deposit_cents=50000, sale_reserved_on=date(2026, 12, 1),
-        sale_price_cents=1500000, sale_vat_cents=0, sale_sold_on=date(2026, 12, 10), sale_delivered_on=date(2026, 12, 15),
-    )
-    base.update(kw)
-    return CarFacts(**base)
+READY_FACTS = CarFacts(
+    stage="sourcing",
+    vin="WVWZZZ1KZAW123456",
+    make="VW",
+    model="Golf",
+    year=2019,
+    supplier_id=1,
+    has_purchase_cost=True,
+    sale_customer_id=1,
+    sale_deposit_cents=50000,
+    sale_reserved_on=date(2026, 12, 1),
+    sale_price_cents=1500000,
+    sale_vat_cents=0,
+    sale_sold_on=date(2026, 12, 10),
+    sale_delivered_on=date(2026, 12, 15),
+)
 
 
-@pytest.mark.parametrize("frm,to", [("sourcing", "purchased"), ("paid", "awaiting_pickup"), ("listed", "reserved"), ("sold", "delivered")])
+def ready(stage: str, **overrides) -> CarFacts:
+    return replace(READY_FACTS, stage=stage, **overrides)
+
+
+@pytest.mark.parametrize(
+    "frm,to",
+    [
+        ("sourcing", "purchased"),
+        ("paid", "awaiting_pickup"),
+        ("listed", "reserved"),
+        ("sold", "delivered"),
+    ],
+)
 def test_forward_one_step(frm, to):
     assert check_move(ready(frm), to) == "forward"
 
 
-@pytest.mark.parametrize("frm,to", [("purchased", "sourcing"), ("customs", "arrived"), ("delivered", "sold"), ("sold", "reserved")])
+@pytest.mark.parametrize(
+    "frm,to",
+    [
+        ("purchased", "sourcing"),
+        ("customs", "arrived"),
+        ("delivered", "sold"),
+        ("sold", "reserved"),
+    ],
+)
 def test_back_one_step(frm, to):
     assert check_move(ready(frm), to) == "back"
 
 
-@pytest.mark.parametrize("frm,to", [("sourcing", "paid"), ("arrived", "inspection"), ("listed", "sold"), ("delivered", "listed")])
+@pytest.mark.parametrize(
+    "frm,to",
+    [("sourcing", "paid"), ("arrived", "inspection"), ("listed", "sold"), ("delivered", "listed")],
+)
 def test_skipping_is_rejected(frm, to):
     with pytest.raises(RuleError) as e:
         check_move(ready(frm), to)
@@ -139,7 +171,10 @@ def test_allowed_actions():
 
 
 def test_shipment_moves():
-    assert check_shipment_move("awaiting_pickup", "in_transit", ["awaiting_pickup"] * 2, "TR-1") == "forward"
+    assert (
+        check_shipment_move("awaiting_pickup", "in_transit", ["awaiting_pickup"] * 2, "TR-1")
+        == "forward"
+    )
     assert check_shipment_move("in_transit", "awaiting_pickup", ["in_transit"], "TR-1") == "back"
     with pytest.raises(RuleError):
         check_shipment_move("awaiting_pickup", "arrived", ["awaiting_pickup"], "TR-1")
@@ -160,5 +195,7 @@ def test_stuck_uses_per_stage_limits_and_frozen_clock():
 def test_empty_limit_is_never_stuck():
     s = stuck_info("sourcing", NOW - timedelta(days=900), NOW, DEFAULT_STAGE_LIMITS)
     assert s["limit"] is None and not s["stuck"]
-    s = stuck_info("listed", NOW - timedelta(days=900), NOW, {**DEFAULT_STAGE_LIMITS, "listed": None})
+    s = stuck_info(
+        "listed", NOW - timedelta(days=900), NOW, {**DEFAULT_STAGE_LIMITS, "listed": None}
+    )
     assert not s["stuck"]

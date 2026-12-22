@@ -9,15 +9,24 @@
     "dev:api": "uv run --directory backend python -m app.main --reload",
     "dev:web": "npm run dev -w frontend",
     "test": "node scripts/test-all.mjs",
-    "test:api": "uv run pytest",
-    "test:web": "npm run test -w frontend",
+    "test:api": "uv run pytest --cov --cov-fail-under=80",
+    "test:web": "npm run test:coverage -w frontend",
     "test:e2e": "playwright test",
     "build": "npm run build -w frontend",
     "seed": "uv run --directory backend python -m app.seed",
-    "backup": "uv run --directory backend python -m app.backup"
+    "backup": "uv run --directory backend python -m app.backup",
+    "check": "node scripts/check.mjs",
+    "check:quick": "node scripts/check.mjs --quick",
+    "format": "node tools/lint/node_modules/prettier/bin/prettier.cjs --write . && uv run ruff format",
+    "lint:format": "node tools/lint/node_modules/prettier/bin/prettier.cjs --check .",
+    "lint:web": "node tools/lint/node_modules/eslint/bin/eslint.js -c tools/lint/eslint.config.js .",
+    "typecheck:web": "npm run typecheck -w frontend",
+    "secrets": "gitleaks git --no-banner --redact && gitleaks dir . --no-banner --redact",
+    "postinstall": "npm install --prefix tools/lint --no-audit --no-fund && lefthook install"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",
-    "concurrently": "^10.1.0"
+    "concurrently": "^10.1.0",
+    "lefthook": "^2.3.3"
   }
 }

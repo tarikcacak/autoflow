@@ -5,7 +5,9 @@ import type { Currency, MoneyIn } from "./types";
 
 /** Put the server's field errors next to the fields they belong to. Returns a message for the rest. */
 export function applyServerErrors<T extends FieldValues>(
-  e: unknown, setError: UseFormSetError<T>, map: Record<string, string> = {},
+  e: unknown,
+  setError: UseFormSetError<T>,
+  map: Record<string, string> = {},
 ): string {
   if (!(e instanceof ApiError)) return "Something went wrong. Try again.";
   const fields = Object.entries(e.fields);

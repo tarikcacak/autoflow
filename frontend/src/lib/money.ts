@@ -1,6 +1,9 @@
 import type { Currency, Money } from "./types";
 
-const grouped = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const grouped = new Intl.NumberFormat("en-US", {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
 
 /** €1,234.50 · 1,234.50 KM · $1,234.50. Money is always shown with its currency. */
 export function formatMoney(m: Money | null | undefined, opts: { whole?: boolean } = {}): string {
@@ -8,7 +11,10 @@ export function formatMoney(m: Money | null | undefined, opts: { whole?: boolean
   const negative = m.cents < 0;
   const abs = Math.abs(m.cents);
   let num = grouped.format(abs / 100);
-  if (opts.whole) num = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 }).format(Math.round(abs / 100));
+  if (opts.whole)
+    num = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 }).format(
+      Math.round(abs / 100),
+    );
   const sign = negative ? "−" : "";
   switch (m.currency) {
     case "EUR":

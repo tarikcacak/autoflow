@@ -17,13 +17,17 @@ test("inventory filters and sorting work and survive a reload", async ({ page })
   await page.getByRole("columnheader", { name: /Year/ }).getByRole("button").click(); // descending
   await expect(page).toHaveURL(/sort=year/);
   await expect(page).toHaveURL(/order=desc/);
-  const years = async () => (await rows.allInnerTexts()).map((t) => Number(t.match(/\b(19|20)\d{2}\b/)![0]));
+  const years = async () =>
+    (await rows.allInnerTexts()).map((t) => Number(t.match(/\b(19|20)\d{2}\b/)![0]));
   await expect.poll(years).toEqual([...(await years())].sort((a, b) => b - a));
   const before = await rows.allInnerTexts();
 
   await page.reload();
   await expect(page.getByLabel("Make", { exact: true })).toHaveValue("BMW");
-  await expect(page.getByRole("columnheader", { name: /Year/ })).toHaveAttribute("aria-sort", "descending");
+  await expect(page.getByRole("columnheader", { name: /Year/ })).toHaveAttribute(
+    "aria-sort",
+    "descending",
+  );
   await expect.poll(() => rows.allInnerTexts()).toEqual(before);
 
   await page.getByRole("button", { name: "Customs clearance" }).click();

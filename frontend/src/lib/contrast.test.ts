@@ -9,7 +9,9 @@ const css = readFileSync(resolve(__dirname, "../index.css"), "utf8");
 function block(selector: string): Record<string, string> {
   const start = css.indexOf(`${selector} {`);
   const body = css.slice(start, css.indexOf("\n}", start));
-  return Object.fromEntries([...body.matchAll(/--([\w-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()]));
+  return Object.fromEntries(
+    [...body.matchAll(/--([\w-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()]),
+  );
 }
 const light = block(":root");
 const dark = { ...light, ...block(".dark") };
@@ -24,12 +26,19 @@ function parse(v: string, vars: Record<string, string>): RGBA {
   if (v === "#fff" || v === "white") return [255, 255, 255, 1];
   throw new Error(`Can't read colour ${v}`);
 }
-const over = (top: RGBA, under: RGBA): RGBA => [0, 1, 2].map((i) => top[i] * top[3] + under[i] * (1 - top[3])).concat(1) as RGBA;
+const over = (top: RGBA, under: RGBA): RGBA =>
+  [0, 1, 2].map((i) => top[i] * top[3] + under[i] * (1 - top[3])).concat(1) as RGBA;
 const lum = ([r, g, b]: RGBA) => {
-  const c = [r, g, b].map((x) => { const s = x / 255; return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; });
+  const c = [r, g, b].map((x) => {
+    const s = x / 255;
+    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+  });
   return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
 };
-const ratio = (a: RGBA, b: RGBA) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+const ratio = (a: RGBA, b: RGBA) => {
+  const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
+  return (x + 0.05) / (y + 0.05);
+};
 
 /** Text colour on a stack of backgrounds (top first), all as token names or literal colours. */
 function contrast(vars: Record<string, string>, text: string, ...layers: string[]) {
@@ -41,7 +50,10 @@ function contrast(vars: Record<string, string>, text: string, ...layers: string[
 
 const PHASES = ["buying", "shipping", "clearing", "preparing", "selling"];
 
-describe.each([["light", light], ["dark", dark]] as const)("%s mode", (_, vars) => {
+describe.each([
+  ["light", light],
+  ["dark", dark],
+] as const)("%s mode", (_, vars) => {
   const cases: [string, string, ...string[]][] = [
     ["ink on page", "ink", "bg"],
     ["ink on panel", "ink", "panel"],
@@ -59,8 +71,18 @@ describe.each([["light", light], ["dark", dark]] as const)("%s mode", (_, vars) 
     ["dark toast", "#ffffff", "#0d3a49"],
     ["light toast", "#ffffff", "midnight"],
     ["sidebar text", "sea-mist", "side"],
-    ...PHASES.map((p): [string, string, ...string[]] => [`${p} badge`, `${p}-text`, `${p}-tint`, "panel"]),
-    ...PHASES.map((p): [string, string, ...string[]] => [`muted in ${p} block`, "muted", `${p}-tint`, "panel"]),
+    ...PHASES.map((p): [string, string, ...string[]] => [
+      `${p} badge`,
+      `${p}-text`,
+      `${p}-tint`,
+      "panel",
+    ]),
+    ...PHASES.map((p): [string, string, ...string[]] => [
+      `muted in ${p} block`,
+      "muted",
+      `${p}-tint`,
+      "panel",
+    ]),
   ];
   it.each(cases)("%s reaches AA (4.5:1)", (_name, text, ...layers) => {
     expect(contrast(vars, text, ...layers)).toBeGreaterThanOrEqual(4.5);

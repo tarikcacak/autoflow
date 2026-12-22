@@ -11,13 +11,37 @@ router = APIRouter(tags=["cars"])
 
 @router.get("/cars")
 def list_cars(
-    conn: Conn, now: Now, q: str | None = None, stage: Annotated[list[str] | None, Query()] = None,
-    make: str | None = None, year_from: int | None = None, year_to: int | None = None, location: str | None = None,
-    status: str | None = None, stuck: bool | None = None, sort: str | None = None, order: Order = "asc",
-    page: PageNo = 1, page_size: PageSize = 25,
+    conn: Conn,
+    now: Now,
+    q: str | None = None,
+    stage: Annotated[list[str] | None, Query()] = None,
+    make: str | None = None,
+    year_from: int | None = None,
+    year_to: int | None = None,
+    location: str | None = None,
+    status: str | None = None,
+    stuck: bool | None = None,
+    sort: str | None = None,
+    order: Order = "asc",
+    page: PageNo = 1,
+    page_size: PageSize = 25,
 ):
-    return cars.list_cars(conn, now, q, stage, make, year_from, year_to, location, status, stuck, sort, order, page,
-                          page_size)
+    return cars.list_cars(
+        conn,
+        now,
+        q,
+        stage,
+        make,
+        year_from,
+        year_to,
+        location,
+        status,
+        stuck,
+        sort,
+        order,
+        page,
+        page_size,
+    )
 
 
 @router.get("/cars/board")

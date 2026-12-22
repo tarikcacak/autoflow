@@ -1,0 +1,8 @@
+title = "AutoFlow gitleaks config"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "The git-ignored .env holds local secrets on purpose"
+paths = ['''^\.env$''']

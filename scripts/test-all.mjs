@@ -1,20 +1,13 @@
-// npm test: run every suite, even after one fails, then exit non-zero if any failed.
-import { spawnSync } from "node:child_process";
+import { pathToFileURL } from "node:url";
+import { runSteps } from "./run-steps.mjs";
 
-const suites = [
-  ["Backend unit tests (pytest)", "npm run test:api"],
-  ["Frontend unit tests (Vitest)", "npm run test:web"],
-  ["End-to-end tests (Playwright, Chrome)", "npm run test:e2e"],
+export const UNIT_TEST_STEPS = [
+  ["Backend unit tests (pytest, coverage >= 80%)", "npm run test:api"],
+  ["Frontend unit tests (Vitest, coverage >= 80%)", "npm run test:web"],
 ];
 
-const results = suites.map(([name, cmd]) => {
-  console.log(`\n=== ${name} ===\n`);
-  const { status, error } = spawnSync(cmd, { stdio: "inherit", shell: true });
-  return { name, ok: !error && status === 0 };
-});
+export const E2E_TEST_STEP = ["End-to-end tests (Playwright, Chrome)", "npm run test:e2e"];
 
-console.log("\n=== Summary ===");
-for (const r of results) console.log(`${r.ok ? "PASS" : "FAIL"}  ${r.name}`);
-const failed = results.filter((r) => !r.ok).length;
-console.log(failed ? `\n${failed} of ${results.length} suites failed.` : `\nAll ${results.length} suites passed.`);
-process.exit(failed ? 1 : 0);
+if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  process.exit(runSteps("Tests", [...UNIT_TEST_STEPS, E2E_TEST_STEP]) ? 0 : 1);
+}

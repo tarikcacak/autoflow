@@ -91,7 +91,14 @@ class Api:
 
     def car(self, purchase_cents=1000000, currency="EUR", rate=None, **kw):
         sup = kw.pop("supplier_id", None) or self.supplier()["id"]
-        body = {"make": "Volkswagen", "model": "Golf", "year": 2019, "supplier_id": sup, "vin": self.vin(), **kw}
+        body = {
+            "make": "Volkswagen",
+            "model": "Golf",
+            "year": 2019,
+            "supplier_id": sup,
+            "vin": self.vin(),
+            **kw,
+        }
         if purchase_cents:
             body["purchase_cost"] = {"cents": purchase_cents, "currency": currency, "rate": rate}
         return self.ok(self.c.post("/api/cars", json=body), 201)
@@ -110,13 +117,31 @@ class Api:
             nxt = STAGE_KEYS[STAGE_KEYS.index(car["stage"]) + 1]
             if nxt == "reserved":
                 cust = self.customer()["id"]
-                car = self.ok(self.c.post(f"/api/cars/{car_id}/reserve", json={
-                    "customer_id": cust, "deposit": {"cents": 50000, "currency": "EUR"}, "reserved_on": "2026-12-15"}))
+                car = self.ok(
+                    self.c.post(
+                        f"/api/cars/{car_id}/reserve",
+                        json={
+                            "customer_id": cust,
+                            "deposit": {"cents": 50000, "currency": "EUR"},
+                            "reserved_on": "2026-12-15",
+                        },
+                    )
+                )
             elif nxt == "sold":
-                car = self.ok(self.c.post(f"/api/cars/{car_id}/sell", json={
-                    "sale_price": {"cents": 1404000, "currency": "EUR"}, "sale_vat_cents": 204000, "sold_on": "2026-12-18"}))
+                car = self.ok(
+                    self.c.post(
+                        f"/api/cars/{car_id}/sell",
+                        json={
+                            "sale_price": {"cents": 1404000, "currency": "EUR"},
+                            "sale_vat_cents": 204000,
+                            "sold_on": "2026-12-18",
+                        },
+                    )
+                )
             elif nxt == "delivered":
-                car = self.ok(self.c.post(f"/api/cars/{car_id}/deliver", json={"delivered_on": "2026-12-20"}))
+                car = self.ok(
+                    self.c.post(f"/api/cars/{car_id}/deliver", json={"delivered_on": "2026-12-20"})
+                )
             else:
                 car = self.move(car_id, nxt)
         return car

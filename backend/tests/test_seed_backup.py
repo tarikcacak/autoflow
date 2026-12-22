@@ -35,7 +35,9 @@ def test_sample_data_covers_every_stage(seeded):
     e = app.state.engine
     assert 30 <= count(e, db.cars, db.cars.c.status == "active") <= 36
     with e.connect() as conn:
-        stages = {r[0] for r in conn.execute(select(db.cars.c.stage).where(db.cars.c.status == "active"))}
+        stages = {
+            r[0] for r in conn.execute(select(db.cars.c.stage).where(db.cars.c.status == "active"))
+        }
         currencies = {r[0] for r in conn.execute(select(db.costs.c.currency))}
         ship_stages = sorted(r[0] for r in conn.execute(select(db.shipments.c.stage)))
     from app.stages import STAGE_KEYS
@@ -57,7 +59,10 @@ def test_sample_profits_match_by_hand(seeded):
     """Acceptance 4: for every sold car, profit shown = net sale - landed cost, to the cent."""
     _, app, client = seeded
     with app.state.engine.connect() as conn:
-        sold = [dict(r) for r in conn.execute(select(db.sales).where(db.sales.c.status == "sold")).mappings()]
+        sold = [
+            dict(r)
+            for r in conn.execute(select(db.sales).where(db.sales.c.status == "sold")).mappings()
+        ]
         landed = landed_costs_by_car(conn)
     assert len(sold) == 6
     for s in sold:
@@ -110,13 +115,23 @@ def test_new_database_is_filled_with_sample_data(tmp_path):
 def test_remove_sample_data_keeps_real_rows(seeded):
     _, app, client = seeded
     sup = client.post("/api/suppliers", json={"name": "Real Supplier", "kind": "dealer"}).json()
-    car = client.post("/api/cars", json={"make": "Audi", "model": "A6", "year": 2020, "supplier_id": sup["id"],
-                                         "vin": "WAUZZZ4G1LN000001",
-                                         "purchase_cost": {"cents": 3000000, "currency": "EUR"}}).json()
+    car = client.post(
+        "/api/cars",
+        json={
+            "make": "Audi",
+            "model": "A6",
+            "year": 2020,
+            "supplier_id": sup["id"],
+            "vin": "WAUZZZ4G1LN000001",
+            "purchase_cost": {"cents": 3000000, "currency": "EUR"},
+        },
+    ).json()
     # A real customer with a real lead on a sample car: that is real work, so the car is kept as a real car.
     cust = client.post("/api/customers", json={"name": "Real Customer"}).json()
     sample_car = client.get("/api/cars", params={"q": "Golf"}).json()["items"][0]
-    lead = client.post("/api/leads", json={"customer_id": cust["id"], "car_id": sample_car["id"]}).json()
+    lead = client.post(
+        "/api/leads", json={"customer_id": cust["id"], "car_id": sample_car["id"]}
+    ).json()
 
     r = client.post("/api/settings/remove-sample-data")
     assert r.status_code == 200
@@ -129,10 +144,16 @@ def test_remove_sample_data_keeps_real_rows(seeded):
     assert count(e, db.costs, db.costs.c.car_id == car["id"]) == 1
     assert count(e, db.stage_events, db.stage_events.c.car_id == car["id"]) == 1
     kept = client.get(f"/api/cars/{sample_car['id']}").json()
-    assert kept["is_sample"] is False and kept["landed_cost"] == sample_car["landed_cost"]  # its history came with it
+    assert (
+        kept["is_sample"] is False and kept["landed_cost"] == sample_car["landed_cost"]
+    )  # its history came with it
     assert client.get(f"/api/leads/{lead['id']}").json()["car"]["id"] == sample_car["id"]
     # The real customer, plus the buyers on the kept car's own sales, which came with it.
-    buyers = {x["customer"]["id"] for x in client.get(f"/api/cars/{sample_car['id']}/sales").json() if x["customer"]}
+    buyers = {
+        x["customer"]["id"]
+        for x in client.get(f"/api/cars/{sample_car['id']}/sales").json()
+        if x["customer"]
+    }
     assert count(e, db.leads) == 1 and count(e, db.customers) == len({cust["id"]} | buyers)
     # The real supplier, and the kept car's supplier, which is real data now.
     assert {s["name"] for s in client.get("/api/suppliers").json()["items"]} >= {"Real Supplier"}
@@ -140,9 +161,12 @@ def test_remove_sample_data_keeps_real_rows(seeded):
 
 
 def test_backup_writes_a_zip(seeded, tmp_path):
-    d, app, client = seeded
+    d, _, client = seeded
     car = client.get("/api/cars").json()["items"][0]
-    client.post(f"/api/cars/{car['id']}/documents", files={"file": ("a.pdf", b"%PDF-1.4 test", "application/pdf")})
+    client.post(
+        f"/api/cars/{car['id']}/documents",
+        files={"file": ("a.pdf", b"%PDF-1.4 test", "application/pdf")},
+    )
     target = make_backup(d, tmp_path / "backups", now=NOW)
     assert target.name == "autoflow-20261221-100000.zip"
     with zipfile.ZipFile(target) as zf:

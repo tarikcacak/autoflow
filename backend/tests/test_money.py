@@ -55,4 +55,6 @@ def test_margin_one_decimal_half_up():
     assert margin_percent(184200, 1879600) == "9.8"
     assert margin_percent(-5000, 100000) == "-5.0"
     assert margin_percent(1, 0) is None
-    assert Decimal(margin_percent(1, 8)) == Decimal("12.5")
+    eighth = margin_percent(1, 8)
+    assert eighth is not None
+    assert Decimal(eighth) == Decimal("12.5")

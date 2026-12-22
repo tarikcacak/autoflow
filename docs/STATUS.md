@@ -1,10 +1,10 @@
 # Status
 
-The AutoFlow MVP from `docs/plan.md` is built (phases 0–8), and `npm test` passes.
+The AutoFlow MVP from `docs/changes/mvp/plan.md` is built (phases 0–8), and `npm test` passes.
 
 ## How to run it
 
-You need Node.js 24 or later, [uv](https://docs.astral.sh/uv/) and Google Chrome (Chrome is only used by the end-to-end tests). uv installs Python 3.12 by itself.
+You need Node.js 24 or later, [uv](https://docs.astral.sh/uv/) and Google Chrome (Chrome is only used by the end-to-end tests). uv installs Python 3.12 by itself. `npm run check` also needs [gitleaks](https://github.com/gitleaks/gitleaks) (`brew install gitleaks`).
 
 ```bash
 npm install          # once
@@ -18,6 +18,9 @@ Open http://127.0.0.1:5173. On the first start the database is new, so it is fil
 |---------|--------------|
 | `npm run dev` | Starts the backend and the frontend together |
 | `npm test` | Runs all three suites (pytest, Vitest, Playwright with Chrome) even if one fails, prints a PASS/FAIL summary and exits non-zero if any test failed. Needs nothing else running, and never touches `data/` |
+| `npm run check` | Runs every check even if one fails and prints a PASS/FAIL summary: Prettier, ESLint and tsc for the frontend, ruff format, ruff check and ty for the backend, complexity at most 15 per function, gitleaks, and `npm test` with at least 80% unit test coverage |
+| `npm run check:quick` | The same without the end-to-end tests |
+| `npm run format` | Fixes the formatting (Prettier for the frontend, ruff format for the backend) |
 | `npm run seed` | Resets the database to the sample data. **Refuses** if the database holds any real (non-sample) record |
 | `npm run seed -- --force` | Resets even when real data exists. Everything is replaced |
 | `npm run seed -- --empty` | A clean, empty database for real use (add `--force` if real data exists) |
@@ -43,11 +46,11 @@ Binding to `127.0.0.1` doesn't stop the browser: any website open in it can send
 
 ## Done
 
-- 2026-12-20: Clarified `docs/intent.md` through an interview: real small company, runs locally/offline, English only, EUR reporting currency, profit net of VAT, per-stage stuck limits with a settings page, cancelled-deal and dropped-car rules, cars in a shipment move only with it, and expanded success criteria.
-- 2026-12-21: Wrote `docs/spec.md` (MVP requirements, domain rules, data model, API, screens, design from `docs/BRAND.md`, testing, acceptance criteria). Open concerns are listed at the top of the spec.
+- 2026-12-20: Clarified `docs/intent.md` (now `docs/changes/mvp/intent.md`) through an interview: real small company, runs locally/offline, English only, EUR reporting currency, profit net of VAT, per-stage stuck limits with a settings page, cancelled-deal and dropped-car rules, cars in a shipment move only with it, and expanded success criteria.
+- 2026-12-21: Wrote `docs/spec.md` (MVP requirements, domain rules, data model, API, screens, design from `docs/BRAND.md`, testing, acceptance criteria). Open concerns were listed at the top of the spec (now its "Product decisions").
 - 2026-12-21: Three dashboard + pipeline mockups in `docs/mockups/` (A classic, B phases/dark, C ops desk), each with a Playwright screenshot. Shared tokens in `brand.css`, sample data in `data.js`. Open the HTML directly in a browser.
 - 2026-12-21: Product named **AutoFlow** (old copied name "Accountable" replaced in AGENTS.md, spec and mockups). Chose Mockup B; added `docs/mockups/autoflow-final.html/.png` (car brand mark, dark dashboard + pipeline, light dashboard). `docs/spec.md` §5–6 now describe the B layout.
-- 2026-12-21: Wrote `docs/plan.md` (files that change, phased order of work, risks, proof).
+- 2026-12-21: Wrote `docs/plan.md` (now `docs/changes/mvp/plan.md`) (files that change, phased order of work, risks, proof).
 - 2026-12-21: **Built the MVP, following `docs/plan.md`.**
   - Phase 0: npm workspace + uv project; `npm run dev` and `npm test`.
   - Phase 1: tables and the first Alembic migration, `money.py` (Decimal, half-up per line, BAM peg, USD rate per amount) and `stages.py` (one-step moves, entry requirements, cancel, drop/restore, delete, shipment lock, stuck).
@@ -64,6 +67,9 @@ Binding to `127.0.0.1` doesn't stop the browser: any website open in it can send
   - Pipeline: lanes reach the bottom of the window, with the next-phase hint at the bottom, and phase tabs use the mockup's padding.
   - `e2e/design.spec.ts` checks these measurements. Tests: 87 pytest, 80 Vitest, 16 Playwright.
   - Left as they are: the seed has 3 shipments, as the spec asks, where the mockup shows 4 in transit; follow-ups list the most overdue first, where the mockup lists Today first.
+
+- 2026-12-22: Reorganised the docs for future changes. `docs/intent.md` and `docs/plan.md` moved to `docs/changes/mvp/`. `docs/spec.md` now describes the whole product as it stands today, including the problem it solves, its users and the decisions made during the build, and no longer defers to the intent. AGENTS.md says to read the spec first and only the current change's `docs/changes/<branch name>/` folder. `docs/REVIEW.md` flags code the spec doesn't describe. No code changed.
+- 2026-12-22: AGENTS.md points to `docs/STANDARDS.md` (the coding standards), and `docs/REVIEW.md` checks every change against it.
 
 ## Decisions made during the build
 
@@ -97,6 +103,25 @@ No Important findings. The two non-blocking ones are fixed, with tests in `backe
 - **A complete backup whose time can't be saved now says so.** The zip is kept, and the command reports that Settings still shows the previous backup. Before, this ended in a traceback. Database errors during the copy also get the plain "backup failed" message.
 - `docs/spec.md` (concerns 2, 3 and 4, and Settings) and `docs/plan.md` (Proof and Risks) now describe how Remove sample data, the same-machine checks, sale edits and backups behave.
 - `test_remove_sample_data_keeps_real_rows` expected a real lead to lose its sample car. It now expects the car to be kept as a real car, with the lead still pointing at it. Its other checks are unchanged.
+
+## Code checks (2026-12-22)
+
+- `npm run check` runs Prettier, ESLint (typescript-eslint, React Hooks, jsx-a11y, complexity at most 15) and tsc for the frontend, ruff format, ruff check (with C901 at most 15) and ty for the backend, gitleaks over the working tree and git history (the git-ignored `.env` is allowed, `.gitleaks.toml`), then `npm test`. `npm run check:quick` skips the end-to-end tests. `npm run format` fixes the formatting. ESLint has its own npm project in `tools/lint/` (installed by `npm install`) because typescript-eslint needs TypeScript 6.
+- `npm test` now fails if unit test coverage is below 80% (statements, branches, functions and lines for the frontend, counted over every file in `frontend/src`).
+- Fixed what the checks found, with no suppressions: the old `eslint-disable` and `noqa` comments are gone too. Complex functions were split (`seed_sample`, `create_app`, `_validate_fields`, `Inventory`, `ShipmentDetail`, `Overview`, `LeadDialog`); `autoFocus` became Radix/react-hook-form focus on open; Settings no longer sets state in an effect or reads the clock during render; Customers' clickable leads are buttons; the search box options are focusable with `aria-activedescendant`; react-hook-form `watch` became `useWatch` where flagged; inserts use `RETURNING id` (`db.insert_row`).
+- Frontend unit tests went from 80 to 373 (coverage from 12% to over 98%), with a shared harness in `frontend/src/test/` (`renderWithApp`, `mockApi`, builders). Tests: 109 pytest, 373 Vitest, 16 Playwright.
+- Left as is: ESLint warns that React Compiler skips `useReactTable` in Inventory (TanStack Table has no compiler-safe API). It is a warning, so the check passes.
+
+## Hooks (2026-12-22)
+
+- lefthook pre-commit (`lefthook.yml`, installed by `npm install` through `postinstall`): formats the staged files (Prettier, ruff format) and stages the fixes, then runs ESLint, tsc, ruff check, ty and `gitleaks git --pre-commit --staged`, in order, stopping at the first failure. No tests, about 3 seconds. Skip it once with `LEFTHOOK=0 git commit …`.
+- Claude Code Stop hook (`.claude/hooks/stop-check.mjs`): runs `npm run check:quick` (about 20 seconds) when the agent finishes a turn. On a failure it blocks the stop and sends back the output, at most 12,000 characters. If the agent then tries to stop again, it is allowed to (`stop_hook_active`), so the hook can't loop.
+- Claude Code PreToolUse hook (`.claude/hooks/protect-env.mjs`): denies Edit, Write, MultiEdit and NotebookEdit on `.env` and `.env.*` (`.env.example` is allowed). It also denies Bash commands that name such a file together with a write (`>`, `tee`, `sed -i`, `cp`, `mv`, `rm`, …). Reading `.env` is still allowed. The Bash check is a best-effort guard, not a sandbox.
+
+## CI (2026-12-22)
+
+- `.github/workflows/ci.yml` has one job, `check`, that runs on every push to any branch. It installs gitleaks 8.30.1 and scans the git history and the working tree first, so a leaked secret fails the run straight away. Then it sets up Node 26 and uv (`astral-sh/setup-uv@v10.4.2`, latest uv), runs `npm ci` and `uv sync --locked`, and runs `npm run check` with the Google Chrome already on the runner. If the run fails, it uploads `playwright-report/` and `test-results/` as the `playwright-report` artifact. It uses no secrets.
+- With `CI` set, Playwright also writes an HTML report (`playwright.config.ts`).
 
 ## Still open
 

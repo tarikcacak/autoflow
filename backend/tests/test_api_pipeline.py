@@ -18,7 +18,9 @@ def test_every_forward_and_back_transition(api, client):
         assert car["stage"] == to
     # Sold -> Reserved cleared the sale price and kept the reservation.
     sales = api.ok(client.get(f"/api/cars/{cid}/sales"))
-    assert sales[0]["status"] == "reserved" and sales[0]["sale_price"] is None and sales[0]["customer"]
+    assert (
+        sales[0]["status"] == "reserved" and sales[0]["sale_price"] is None and sales[0]["customer"]
+    )
 
 
 def test_back_moves_in_early_stages(api):
@@ -38,7 +40,12 @@ def test_skip_is_rejected_with_409(api, client):
 def test_entry_requirements(api, client):
     sup = api.supplier()["id"]
     # No VIN: can't go to Purchased.
-    car = api.ok(client.post("/api/cars", json={"make": "Audi", "model": "A4", "year": 2019, "supplier_id": sup}), 201)
+    car = api.ok(
+        client.post(
+            "/api/cars", json={"make": "Audi", "model": "A4", "year": 2019, "supplier_id": sup}
+        ),
+        201,
+    )
     r = client.post(f"/api/cars/{car['id']}/move", json={"to_stage": "purchased"})
     assert r.status_code == 409 and "VIN" in r.json()["error"]["message"]
     api.ok(client.patch(f"/api/cars/{car['id']}", json={"vin": api.vin()}))
@@ -51,11 +58,17 @@ def test_entry_requirements(api, client):
     api.advance(car2["id"], "listed")
     r = client.post(f"/api/cars/{car2['id']}/move", json={"to_stage": "reserved"})
     assert r.status_code == 409
-    r = client.post(f"/api/cars/{car2['id']}/reserve", json={"deposit": {"cents": 1000, "currency": "EUR"}, "reserved_on": "2026-12-20"})
+    r = client.post(
+        f"/api/cars/{car2['id']}/reserve",
+        json={"deposit": {"cents": 1000, "currency": "EUR"}, "reserved_on": "2026-12-20"},
+    )
     assert r.status_code == 422 and "customer_id" in r.json()["error"]["fields"]
     # Reserved -> Sold needs price, VAT and date.
     api.advance(car2["id"], "reserved")
-    r = client.post(f"/api/cars/{car2['id']}/sell", json={"sale_price": {"cents": 100000, "currency": "EUR"}, "sold_on": "2026-12-20"})
+    r = client.post(
+        f"/api/cars/{car2['id']}/sell",
+        json={"sale_price": {"cents": 100000, "currency": "EUR"}, "sold_on": "2026-12-20"},
+    )
     assert r.status_code == 422 and "sale_vat_cents" in r.json()["error"]["fields"]
     # Sold -> Delivered needs a delivery date.
     api.advance(car2["id"], "sold")
@@ -68,10 +81,19 @@ def test_cancel_sale_returns_to_listed_and_records_deposit(api, client):
     api.advance(car["id"], "sold")
     r = client.post(f"/api/cars/{car['id']}/cancel-sale", json={})
     assert r.status_code == 422  # must say kept or refunded
-    car = api.ok(client.post(f"/api/cars/{car['id']}/cancel-sale", json={"deposit_outcome": "kept", "note": "Changed mind"}))
+    car = api.ok(
+        client.post(
+            f"/api/cars/{car['id']}/cancel-sale",
+            json={"deposit_outcome": "kept", "note": "Changed mind"},
+        )
+    )
     assert car["stage"] == "listed"
     sale = api.ok(client.get(f"/api/cars/{car['id']}/sales"))[0]
-    assert sale["status"] == "cancelled" and sale["deposit_outcome"] == "kept" and sale["cancelled_on"] == "2026-12-21"
+    assert (
+        sale["status"] == "cancelled"
+        and sale["deposit_outcome"] == "kept"
+        and sale["cancelled_on"] == "2026-12-21"
+    )
     events = api.ok(client.get(f"/api/cars/{car['id']}/timeline"))
     assert events[0]["kind"] == "cancel" and "deposit kept" in events[0]["note"]
     # The car can be reserved again with a new sale.
@@ -126,7 +148,12 @@ def test_delete_only_empty_sourcing_car(api, client, engine):
     assert client.delete(f"/api/cars/{empty['id']}").status_code == 204
     assert client.get(f"/api/cars/{empty['id']}").status_code == 404
     with engine.connect() as conn:
-        assert conn.execute(select(db.stage_events).where(db.stage_events.c.car_id == empty["id"])).first() is None
+        assert (
+            conn.execute(
+                select(db.stage_events).where(db.stage_events.c.car_id == empty["id"])
+            ).first()
+            is None
+        )
     with_cost = api.car()
     assert client.delete(f"/api/cars/{with_cost['id']}").status_code == 409
     moved = api.car(purchase_cents=None)
@@ -140,6 +167,9 @@ def test_every_move_writes_a_timeline_event(api, client):
     api.move(car["id"], "sourcing")
     events = api.ok(client.get(f"/api/cars/{car['id']}/timeline"))
     assert [(e["from_stage"], e["to_stage"]) for e in events] == [
-        ("purchased", "sourcing"), ("sourcing", "purchased"), (None, "sourcing")]
+        ("purchased", "sourcing"),
+        ("sourcing", "purchased"),
+        (None, "sourcing"),
+    ]
     assert events[1]["note"] == "Deal agreed by phone"
     assert events[0]["at"] == "2026-12-21T10:00:00"

@@ -21,7 +21,8 @@ const queryClient = new QueryClient({
       staleTime: 10_000,
       refetchOnWindowFocus: true,
       // Don't retry what will fail again (not found, bad input).
-      retry: (count, e) => !(e instanceof ApiError && e.status >= 400 && e.status < 500) && count < 2,
+      retry: (count, e) =>
+        !(e instanceof ApiError && e.status >= 400 && e.status < 500) && count < 2,
     },
   },
 });

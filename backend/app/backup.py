@@ -34,7 +34,9 @@ def _record_backup(db_file: Path, stamp: str) -> None:
         engine.dispose()
 
 
-def make_backup(data_dir: Path | None = None, backup_dir: Path | None = None, now: datetime | None = None) -> Path:
+def make_backup(
+    data_dir: Path | None = None, backup_dir: Path | None = None, now: datetime | None = None
+) -> Path:
     base = Path(data_dir or config.data_dir())
     out_dir = Path(backup_dir or config.backup_dir())
     now = now or datetime.now()
@@ -85,14 +87,19 @@ def main() -> int:
         return 1
     except BackupNotRecorded as e:
         print(f"Backup written to {e.path}")
-        print(f"But its time couldn't be saved, so Settings still shows the previous backup: {e}", file=sys.stderr)
+        print(
+            f"But its time couldn't be saved, so Settings still shows the previous backup: {e}",
+            file=sys.stderr,
+        )
         print("The backup itself is complete. Copy it to another disk or a USB stick.")
         return 0
     except FAILURES as e:
         print(f"The backup failed and nothing was recorded: {e}", file=sys.stderr)
         return 1
     print(f"Backup written to {path}")
-    print("Copy it to another disk or a USB stick. To restore, unzip it so the data folder replaces the current one.")
+    print(
+        "Copy it to another disk or a USB stick. To restore, unzip it so the data folder replaces the current one."
+    )
     return 0
 
 

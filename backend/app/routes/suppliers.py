@@ -8,8 +8,14 @@ router = APIRouter(tags=["suppliers"])
 
 
 @router.get("/suppliers")
-def list_(conn: Conn, q: str | None = None, sort: str | None = None, order: Order = "asc", page: PageNo = 1,
-          page_size: PageSize = 25):
+def list_(
+    conn: Conn,
+    q: str | None = None,
+    sort: str | None = None,
+    order: Order = "asc",
+    page: PageNo = 1,
+    page_size: PageSize = 25,
+):
     return people.list_suppliers(conn, q, sort, order, page, page_size)
 
 

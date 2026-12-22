@@ -7,7 +7,12 @@ from app import db
 
 
 def make_shipment(api, ref="TR-0142", mode="truck"):
-    return api.ok(api.c.post("/api/shipments", json={"reference": ref, "mode": mode, "carrier": "Balkan Trans"}), 201)
+    return api.ok(
+        api.c.post(
+            "/api/shipments", json={"reference": ref, "mode": mode, "carrier": "Balkan Trans"}
+        ),
+        201,
+    )
 
 
 def car_at(api, stage):
@@ -59,7 +64,9 @@ def test_moving_a_shipment_moves_every_car_and_lifts_the_lock_on_arrival(api, cl
     for c in cars:
         assert api.ok(client.get(f"/api/cars/{c['id']}"))["stage"] == "in_transit"
         ev = api.ok(client.get(f"/api/cars/{c['id']}/timeline"))[0]
-        assert ev["note"] == "Moved with shipment CN-0148" and ev["shipment"]["reference"] == "CN-0148"
+        assert (
+            ev["note"] == "Moved with shipment CN-0148" and ev["shipment"]["reference"] == "CN-0148"
+        )
     ship = api.ok(client.post(f"/api/shipments/{ship['id']}/move", json={"to_stage": "arrived"}))
     assert ship["stage"] == "arrived" and ship["arrived_on"] == "2026-12-21"
     # Arrived: the cars move on their own.
@@ -106,9 +113,19 @@ def test_shipment_move_is_one_transaction(api, client, engine, monkeypatch):
     with pytest.raises(RuntimeError):
         client.post(f"/api/shipments/{ship['id']}/move", json={"to_stage": "in_transit"})
     with engine.connect() as conn:
-        stages = {r.stage for r in conn.execute(select(db.cars.c.stage).where(db.cars.c.id.in_([c["id"] for c in cars])))}
+        stages = {
+            r.stage
+            for r in conn.execute(
+                select(db.cars.c.stage).where(db.cars.c.id.in_([c["id"] for c in cars]))
+            )
+        }
         assert stages == {"awaiting_pickup"}
-        assert conn.execute(select(db.shipments.c.stage).where(db.shipments.c.id == ship["id"])).scalar() == "awaiting_pickup"
+        assert (
+            conn.execute(
+                select(db.shipments.c.stage).where(db.shipments.c.id == ship["id"])
+            ).scalar()
+            == "awaiting_pickup"
+        )
 
 
 def test_shipment_reference_unique_and_delete_guard(api, client):

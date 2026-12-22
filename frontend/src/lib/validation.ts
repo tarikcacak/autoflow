@@ -7,16 +7,21 @@ export const VIN_RE = /^[A-HJ-NPR-Z0-9]{17}$/;
 export const vinField = z
   .string()
   .transform((v) => v.trim().toUpperCase())
-  .refine((v) => v === "" || VIN_RE.test(v), { message: "A VIN has 17 letters and digits, without I, O or Q." });
+  .refine((v) => v === "" || VIN_RE.test(v), {
+    message: "A VIN has 17 letters and digits, without I, O or Q.",
+  });
 
 const thisYear = new Date().getFullYear();
 
 export const yearField = z
   .string()
   .trim()
-  .refine((v) => v === "" || (/^\d{4}$/.test(v) && Number(v) >= 1950 && Number(v) <= thisYear + 1), {
-    message: `Enter a year from 1950 to ${thisYear + 1}.`,
-  });
+  .refine(
+    (v) => v === "" || (/^\d{4}$/.test(v) && Number(v) >= 1950 && Number(v) <= thisYear + 1),
+    {
+      message: `Enter a year from 1950 to ${thisYear + 1}.`,
+    },
+  );
 
 export const rateField = z
   .string()
@@ -32,14 +37,26 @@ const amountText = (required: boolean, allowZero = false) =>
       const c = parseAmount(v);
       return c !== null && (allowZero ? c >= 0 : c > 0);
     },
-    { message: required ? "Enter an amount, for example 12,500.00." : "Enter an amount, for example 12,500.00, or leave it empty." },
+    {
+      message: required
+        ? "Enter an amount, for example 12,500.00."
+        : "Enter an amount, for example 12,500.00, or leave it empty.",
+    },
   );
 
 /** Money fields: amount + currency + a rate that is required for USD. */
 function withUsdRate<T extends z.ZodRawShape>(shape: T, amountKey: string) {
   return z.object(shape).superRefine((v: Record<string, unknown>, ctx) => {
-    if (v.currency === "USD" && String(v[amountKey] ?? "").trim() !== "" && String(v.rate ?? "").trim() === "") {
-      ctx.addIssue({ code: "custom", path: ["rate"], message: "Enter the USD to EUR rate for this amount." });
+    if (
+      v.currency === "USD" &&
+      String(v[amountKey] ?? "").trim() !== "" &&
+      String(v.rate ?? "").trim() === ""
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["rate"],
+        message: "Enter the USD to EUR rate for this amount.",
+      });
     }
   });
 }
@@ -74,7 +91,11 @@ export const costSchema = withUsdRate(
   "amount",
 ).superRefine((v, ctx) => {
   if (v.category === "vat" && v.vat_reclaimable === "") {
-    ctx.addIssue({ code: "custom", path: ["vat_reclaimable"], message: "Say whether this VAT can be reclaimed." });
+    ctx.addIssue({
+      code: "custom",
+      path: ["vat_reclaimable"],
+      message: "Say whether this VAT can be reclaimed.",
+    });
   }
 });
 export type CostForm = z.input<typeof costSchema>;
@@ -106,13 +127,20 @@ export const sellSchema = withUsdRate(
   const price = parseAmount(v.sale_price);
   const vat = parseAmount(v.sale_vat);
   if (price !== null && vat !== null && vat >= price) {
-    ctx.addIssue({ code: "custom", path: ["sale_vat"], message: "The VAT must be less than the sale price." });
+    ctx.addIssue({
+      code: "custom",
+      path: ["sale_vat"],
+      message: "The VAT must be less than the sale price.",
+    });
   }
 });
 export type SellForm = z.input<typeof sellSchema>;
 
 /** Turn the zod errors of a form into { field: message }. */
-export function fieldErrors(result: { success: boolean; error?: z.ZodError }): Record<string, string> {
+export function fieldErrors(result: {
+  success: boolean;
+  error?: z.ZodError;
+}): Record<string, string> {
   const out: Record<string, string> = {};
   if (result.success || !result.error) return out;
   for (const issue of result.error.issues) {

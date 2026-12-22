@@ -2,19 +2,28 @@
 
 
 def add_cost(api, car_id, category, cents, currency, rate=None, **kw):
-    return api.ok(api.c.post(f"/api/cars/{car_id}/costs", json={
-        "category": category, "amount": {"cents": cents, "currency": currency, "rate": rate}, **kw}), 201)
+    return api.ok(
+        api.c.post(
+            f"/api/cars/{car_id}/costs",
+            json={
+                "category": category,
+                "amount": {"cents": cents, "currency": currency, "rate": rate},
+                **kw,
+            },
+        ),
+        201,
+    )
 
 
 def test_landed_cost_profit_and_margin_by_hand(api):
     # Purchase $10,000.00 at 0.92 = €9,200.00
     car = api.car(purchase_cents=1000000, currency="USD", rate="0.92")
     cid = car["id"]
-    add_cost(api, cid, "transport", 65000, "EUR")                              # €650.00
-    add_cost(api, cid, "customs_duty", 100000, "BAM")                          # 1,000.00 KM = €511.29 (511.2918...)
-    add_cost(api, cid, "vat", 350000, "BAM", vat_reclaimable=True)             # reclaimable: left out
-    add_cost(api, cid, "vat", 12000, "EUR", vat_reclaimable=False)             # €120.00 counts
-    add_cost(api, cid, "repair", 33333, "BAM")                                 # 333.33 KM = €170.43 (170.4289...)
+    add_cost(api, cid, "transport", 65000, "EUR")  # €650.00
+    add_cost(api, cid, "customs_duty", 100000, "BAM")  # 1,000.00 KM = €511.29 (511.2918...)
+    add_cost(api, cid, "vat", 350000, "BAM", vat_reclaimable=True)  # reclaimable: left out
+    add_cost(api, cid, "vat", 12000, "EUR", vat_reclaimable=False)  # €120.00 counts
+    add_cost(api, cid, "repair", 33333, "BAM")  # 333.33 KM = €170.43 (170.4289...)
     # By hand: 9,200.00 + 650.00 + 511.29 + 120.00 + 170.43 = 10,651.72
     fin = api.ok(api.c.get(f"/api/cars/{cid}/financials"))
     assert fin["landed_cost"] == {"cents": 1065172, "currency": "EUR"}
@@ -38,7 +47,10 @@ def test_landed_cost_profit_and_margin_by_hand(api):
 
 def test_usd_cost_needs_a_rate_and_remembers_the_last_one(api):
     car = api.car(purchase_cents=None)
-    r = api.c.post(f"/api/cars/{car['id']}/costs", json={"category": "transport", "amount": {"cents": 1000, "currency": "USD"}})
+    r = api.c.post(
+        f"/api/cars/{car['id']}/costs",
+        json={"category": "transport", "amount": {"cents": 1000, "currency": "USD"}},
+    )
     assert r.status_code == 422
     assert "amount" in r.json()["error"]["fields"]
     add_cost(api, car["id"], "transport", 1000, "USD", "0.9312")
@@ -47,7 +59,10 @@ def test_usd_cost_needs_a_rate_and_remembers_the_last_one(api):
 
 def test_vat_line_must_say_if_reclaimable(api):
     car = api.car()
-    r = api.c.post(f"/api/cars/{car['id']}/costs", json={"category": "vat", "amount": {"cents": 1000, "currency": "EUR"}})
+    r = api.c.post(
+        f"/api/cars/{car['id']}/costs",
+        json={"category": "vat", "amount": {"cents": 1000, "currency": "EUR"}},
+    )
     assert r.status_code == 422
     assert "vat_reclaimable" in r.json()["error"]["fields"]
 
@@ -57,7 +72,12 @@ def test_rate_only_changes_when_amount_is_edited(api):
     cost = add_cost(api, car["id"], "transport", 10000, "USD", "0.9")
     edited = api.ok(api.c.patch(f"/api/costs/{cost['id']}", json={"description": "Truck"}))
     assert edited["rate_to_eur"] == "0.9"
-    edited = api.ok(api.c.patch(f"/api/costs/{cost['id']}", json={"amount": {"cents": 10000, "currency": "USD", "rate": "0.95"}}))
+    edited = api.ok(
+        api.c.patch(
+            f"/api/costs/{cost['id']}",
+            json={"amount": {"cents": 10000, "currency": "USD", "rate": "0.95"}},
+        )
+    )
     assert edited["rate_to_eur"] == "0.95" and edited["eur"]["cents"] == 9500
 
 

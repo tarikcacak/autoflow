@@ -1,0 +1,30 @@
+# Git hooks, installed by `npm install` (`lefthook install`).
+# pre-commit formats the staged files, then runs the linters, the type checkers and gitleaks.
+# It skips the tests so that it stays quick: `npm run check` runs everything.
+pre-commit:
+  piped: true # in order, and stop at the first failure
+  jobs:
+    - name: prettier (format staged)
+      glob: "*.{js,mjs,cjs,ts,tsx,jsx,json,css,html,yml,yaml}"
+      run: node tools/lint/node_modules/prettier/bin/prettier.cjs --write --ignore-unknown {staged_files}
+      stage_fixed: true
+
+    - name: ruff format (format staged)
+      glob: "*.py"
+      run: uv run ruff format {staged_files}
+      stage_fixed: true
+
+    - name: eslint (frontend)
+      run: npm run lint:web
+
+    - name: tsc (frontend)
+      run: npm run typecheck:web
+
+    - name: ruff check (backend)
+      run: uv run ruff check
+
+    - name: ty (backend)
+      run: uv run ty check
+
+    - name: gitleaks (staged changes)
+      run: gitleaks git --pre-commit --staged --no-banner --redact
