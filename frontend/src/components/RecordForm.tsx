@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError } from "../lib/api";
+import { useFieldMessagesLanguageReset, useMessageLanguageReset } from "../lib/languageReset";
 import { Dialog } from "./Dialog";
 import { Field, FormError } from "./Field";
 
@@ -13,6 +14,9 @@ export type FieldDef = {
   placeholder?: string;
   wide?: boolean;
 };
+
+const ENTER_FIELD_MESSAGE = "validation.enterField";
+const GENERIC_ERROR_MESSAGE = "errors.generic";
 
 export function RecordForm({
   title,
@@ -33,15 +37,20 @@ export function RecordForm({
   const [values, setValues] = useState(initial);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
+  useFieldMessagesLanguageReset(setErrors);
+  useMessageLanguageReset(setFormError);
   const [busy, setBusy] = useState(false);
   const form = useRef<HTMLFormElement>(null);
+  const fieldError = (f: FieldDef) =>
+    errors[f.name] === ENTER_FIELD_MESSAGE
+      ? t(ENTER_FIELD_MESSAGE, { field: f.label })
+      : errors[f.name];
   const focusFirstField = () => (form.current?.elements.item(0) as HTMLElement | null)?.focus();
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     const missing: Record<string, string> = {};
     for (const f of fields)
-      if (f.required && !values[f.name]?.trim())
-        missing[f.name] = t("validation.enterField", { field: f.label });
+      if (f.required && !values[f.name]?.trim()) missing[f.name] = ENTER_FIELD_MESSAGE;
     setErrors(missing);
     if (Object.keys(missing).length) return;
     setBusy(true);
@@ -53,7 +62,7 @@ export function RecordForm({
       onClose();
     } catch (er) {
       if (er instanceof ApiError && Object.keys(er.fields).length) setErrors(er.fields);
-      else setFormError(er instanceof Error ? er.message : t("errors.generic"));
+      else setFormError(er instanceof Error ? er.message : GENERIC_ERROR_MESSAGE);
     } finally {
       setBusy(false);
     }
@@ -66,7 +75,7 @@ export function RecordForm({
             <Field
               key={f.name}
               label={f.label}
-              error={errors[f.name]}
+              error={fieldError(f)}
               className={f.wide || f.type === "textarea" ? "sm:col-span-2" : ""}
             >
               {(id, inv) => {

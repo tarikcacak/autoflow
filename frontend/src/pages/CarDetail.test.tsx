@@ -1,5 +1,6 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import { i18n } from "../i18n";
 import type { Car } from "../lib/types";
 import { buildCar } from "../test/builders";
 import {
@@ -290,6 +291,38 @@ describe("CarDetail overview", () => {
     expect(await screen.findByText("The price is too high.")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Save changes" }));
     expect(await screen.findByText("Another car has this VIN.")).toBeInTheDocument();
+  });
+
+  it("keeps unsaved edits when the language changes and restyles a typed amount", async () => {
+    const { user } = setup();
+    const location = await screen.findByLabelText("Location");
+    const asking = screen.getByLabelText("Asking price");
+    await user.clear(location);
+    await user.type(location, "Mostar yard");
+    await user.clear(asking);
+    await user.type(asking, "26000.5");
+    await act(() => i18n.changeLanguage("de"));
+    expect(location).toHaveValue("Mostar yard");
+    expect(asking).toHaveValue("26000,50");
+    expect(screen.getByRole("button", { name: "Änderungen speichern" })).toBeEnabled();
+  });
+
+  it("shows an untouched asking price in the new language's style", async () => {
+    setup();
+    const asking = await screen.findByLabelText("Asking price");
+    await act(() => i18n.changeLanguage("de"));
+    await waitFor(() => expect(asking).toHaveValue("25000,00"));
+  });
+
+  it("clears a server error when the language changes", async () => {
+    const { user } = setup(buildCar(), {
+      [`PATCH ${CAR_URL}`]: () => apiError(UNPROCESSABLE, "Another car has this VIN."),
+    });
+    await user.type(await screen.findByLabelText("Color"), "ish");
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(await screen.findByText("Another car has this VIN.")).toBeInTheDocument();
+    await act(() => i18n.changeLanguage("de"));
+    expect(screen.queryByText("Another car has this VIN.")).not.toBeInTheDocument();
   });
 
   it("keeps a car's asking price currency", async () => {

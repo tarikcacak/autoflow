@@ -8,6 +8,7 @@ from sqlalchemy import insert
 
 from app import db
 from app.i18n import LANGUAGES, pick_language, stage_label, t, using_language
+from app.main import _http_message
 from app.messages import MESSAGES, PHASE_LABELS, STAGE_LABELS
 from app.services.cars import REQUIRED_AFTER_SOURCING, REQUIRED_TEXT_FIELDS
 from app.services.pipeline import APP_NOTES
@@ -230,3 +231,102 @@ def test_the_shipment_note_is_translated_for_events_saved_before_and_typed_notes
         "Moved with shipment TR-0142 by hand",
         "Mit Sendung TR-0142 bewegt",
     ]
+
+
+@dataclass
+class CancelCase:
+    stage: str
+    outcome: str
+    english: str
+    german: str
+    spanish: str
+
+
+CANCEL_CASES = [
+    CancelCase(
+        "reserved",
+        "kept",
+        "Reservation cancelled, deposit kept. Käufer abgesprungen",
+        "Reservierung storniert, Anzahlung einbehalten. Käufer abgesprungen",
+        "Reserva cancelada, señal retenida. Käufer abgesprungen",
+    ),
+    CancelCase(
+        "sold",
+        "refunded",
+        "Sale cancelled, deposit refunded. Käufer abgesprungen",
+        "Verkauf storniert, Anzahlung erstattet. Käufer abgesprungen",
+        "Venta cancelada, señal devuelta. Käufer abgesprungen",
+    ),
+]
+
+
+@pytest.mark.parametrize("case", CANCEL_CASES, ids=lambda c: f"{c.stage}-{c.outcome}")
+def test_the_cancel_note_is_translated_and_the_typed_part_is_not(api, client, case):
+    car = api.advance(api.car()["id"], case.stage)
+    body = {"deposit_outcome": case.outcome, "note": "Käufer abgesprungen"}
+    api.ok(client.post(f"/api/cars/{car['id']}/cancel-sale", json=body))
+    path = f"/api/cars/{car['id']}/timeline"
+    assert api.ok(client.get(path))[0]["note"] == case.english
+    assert api.ok(client.get(path, headers=GERMAN))[0]["note"] == case.german
+    assert api.ok(client.get(path, headers=SPANISH))[0]["note"] == case.spanish
+
+
+def test_a_cancel_note_saved_before_is_translated(api, client, engine):
+    car = api.car()
+    with engine.begin() as conn:
+        conn.execute(
+            insert(db.stage_events).values(
+                car_id=car["id"],
+                from_stage="reserved",
+                to_stage="listed",
+                kind="cancel",
+                note="Sale cancelled, deposit kept. Buyer left",
+                at=NOW,
+            )
+        )
+    events = api.ok(client.get(f"/api/cars/{car['id']}/timeline", headers=GERMAN))
+    assert events[0]["note"] == "Verkauf storniert, Anzahlung einbehalten. Buyer left"
+
+
+def test_the_shipment_note_stays_translated_after_the_shipment_is_deleted(api, client):
+    ship, car = _shipment_with_car(api, client)
+    api.ok(client.post(f"/api/shipments/{ship['id']}/move", json={"to_stage": "in_transit"}))
+    api.ok(client.delete(f"/api/shipments/{ship['id']}/cars/{car['id']}"))
+    assert client.delete(f"/api/shipments/{ship['id']}").status_code == 204
+    events = api.ok(client.get(f"/api/cars/{car['id']}/timeline", headers=GERMAN))
+    shipment_event = next(e for e in events if e["to_stage"] == "in_transit")
+    assert shipment_event["note"] == "Mit Sendung TR-0142 bewegt"
+    assert shipment_event["shipment"] is None
+
+
+@pytest.mark.parametrize("typed", ["Car added", "Restored to Sourcing"])
+def test_a_typed_move_note_that_matches_an_app_note_stays_as_typed(api, client, typed):
+    car = api.car()
+    api.ok(
+        client.post(f"/api/cars/{car['id']}/move", json={"to_stage": "purchased", "note": typed})
+    )
+    events = api.ok(client.get(f"/api/cars/{car['id']}/timeline", headers=GERMAN))
+    assert events[0]["note"] == typed
+    assert events[-1]["note"] == "Auto hinzugefügt"
+
+
+def test_framework_http_errors_come_back_in_the_requested_language(client):
+    not_allowed = client.put("/api/health", headers=SPANISH)
+    assert not_allowed.status_code == 405
+    assert not_allowed.json()["error"]["message"] == (
+        "Esta acción no está permitida en esta dirección."
+    )
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        (404, "Diese Adresse wurde nicht gefunden."),
+        (418, "Die Anfrage konnte nicht bearbeitet werden (Status 418)."),
+    ],
+    ids=lambda c: str(c[0]),
+)
+def test_other_framework_http_errors_are_translated(case):
+    status, german = case
+    with using_language("de"):
+        assert _http_message(status) == german

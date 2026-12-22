@@ -9,7 +9,14 @@ from app import db
 from app.errors import Invalid
 from app.i18n import stage_label, t
 from app.services.common import get_row, open_shipment, page, set_stage, sort_items
-from app.stages import SHIPMENT_NOTE, SHIPMENT_STAGES, RuleError, check_shipment_move
+from app.stages import (
+    SHIPMENT_NOTE,
+    SHIPMENT_NOTE_SEPARATOR,
+    SHIPMENT_STAGES,
+    AppNote,
+    RuleError,
+    check_shipment_move,
+)
 
 MODES = ("truck", "container")
 FIELDS = (
@@ -270,11 +277,10 @@ def move_shipment(
     direction = check_shipment_move(
         s["stage"], to_stage, [c["stage"] for c in cars], s["reference"]
     )
-    text = SHIPMENT_NOTE.format(reference=s["reference"])
-    if note and note.strip():
-        text += f". {note.strip()}"
+    app_note = AppNote(SHIPMENT_NOTE, {"reference": s["reference"]})
+    text = app_note.with_typed(note, SHIPMENT_NOTE_SEPARATOR)
     for car in cars:
-        set_stage(conn, car, to_stage, now, "move", text, shipment_id)
+        set_stage(conn, car, to_stage, now, "move", text, shipment_id, app_note)
     values: dict = {"stage": to_stage, "updated_at": now}
     if to_stage == "in_transit" and direction == "forward" and not s["departed_on"]:
         values["departed_on"] = now.date()

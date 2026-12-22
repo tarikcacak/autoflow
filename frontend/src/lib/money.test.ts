@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { i18n, type Language } from "../i18n";
 import { NO_BREAK_SPACE as NBSP } from "./format";
-import { centsToInput, formatMoney, normalizeRate, parseAmount, rateToInput } from "./money";
+import {
+  centsToInput,
+  formatMoney,
+  normalizeRate,
+  parseAmount,
+  rateToInput,
+  restyleAmount,
+} from "./money";
 import type { Currency } from "./types";
 
 const inLanguage = (language: Language) => i18n.changeLanguage(language);
@@ -103,5 +110,19 @@ describe("rates", () => {
     expect(rateToInput(null)).toBe("");
     await inLanguage("de");
     expect(rateToInput("0.92")).toBe("0,92");
+  });
+});
+
+describe("restyleAmount", () => {
+  it("rewrites an amount typed in one language for another", async () => {
+    await inLanguage("de");
+    expect(restyleAmount("15000.5", "en")).toBe("15000,50");
+    expect(restyleAmount("15,000.50", "en", "es")).toBe("15000,50");
+    expect(restyleAmount("1.250,00", "de", "en")).toBe("1250.00");
+  });
+
+  it("leaves text that is not an amount as it is", () => {
+    expect(restyleAmount("", "de")).toBe("");
+    expect(restyleAmount("abc", "de")).toBe("abc");
   });
 });

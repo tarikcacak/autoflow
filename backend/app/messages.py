@@ -229,7 +229,35 @@ MESSAGES: dict[str, tuple[str, str]] = {
         "Movido con el envío {reference}",
     ),
     "Car added": ("Auto hinzugefügt", "Coche añadido"),
+    "This address was not found.": (
+        "Diese Adresse wurde nicht gefunden.",
+        "No se encontró esta dirección.",
+    ),
+    "This action is not allowed at this address.": (
+        "Diese Aktion ist an dieser Adresse nicht erlaubt.",
+        "Esta acción no está permitida en esta dirección.",
+    ),
+    "The request could not be handled (status {status}).": (
+        "Die Anfrage konnte nicht bearbeitet werden (Status {status}).",
+        "No se pudo atender la solicitud (estado {status}).",
+    ),
     "Restored to Sourcing": ("In Beschaffung wiederhergestellt", "Restaurado a Búsqueda"),
+    "Reservation cancelled, deposit kept.": (
+        "Reservierung storniert, Anzahlung einbehalten.",
+        "Reserva cancelada, señal retenida.",
+    ),
+    "Reservation cancelled, deposit refunded.": (
+        "Reservierung storniert, Anzahlung erstattet.",
+        "Reserva cancelada, señal devuelta.",
+    ),
+    "Sale cancelled, deposit kept.": (
+        "Verkauf storniert, Anzahlung einbehalten.",
+        "Venta cancelada, señal retenida.",
+    ),
+    "Sale cancelled, deposit refunded.": (
+        "Verkauf storniert, Anzahlung erstattet.",
+        "Venta cancelada, señal devuelta.",
+    ),
     "Pick a customer.": ("Wählen Sie einen Kunden.", "Elija un cliente."),
     "Pick a customer from the list.": (
         "Wählen Sie einen Kunden aus der Liste.",

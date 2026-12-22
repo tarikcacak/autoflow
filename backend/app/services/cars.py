@@ -27,6 +27,7 @@ from app.stages import (
     PHASES,
     STAGE_KEYS,
     STAGE_PHASE,
+    AppNote,
     CarFacts,
     allowed_actions,
     check_delete,
@@ -268,7 +269,16 @@ def create_car(conn: Connection, data: dict, now: datetime) -> dict:
         created_at=now,
         updated_at=now,
     )
-    add_event(conn, car_id, None, "sourcing", "move", now, CAR_ADDED_NOTE)
+    add_event(
+        conn,
+        car_id,
+        None,
+        "sourcing",
+        "move",
+        now,
+        CAR_ADDED_NOTE,
+        app_note=AppNote(CAR_ADDED_NOTE),
+    )
     if purchase:
         cents, currency, rate = purchase
         conn.execute(

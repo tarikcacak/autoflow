@@ -5,10 +5,12 @@ import { PageHeader } from "../components/Layout";
 import { ErrorBox, Loading } from "../components/States";
 import { translate } from "../i18n";
 import { api } from "../lib/api";
+import { useFieldMessagesLanguageReset } from "../lib/languageReset";
 import { useAction, useSettings } from "../lib/queries";
 import { formatDateTime } from "../lib/format";
 import { rateToInput } from "../lib/money";
 import { STAGES, stageLabel } from "../lib/stages";
+import { showMessage } from "../lib/validation";
 import type { Settings, StageKey } from "../lib/types";
 
 export function SettingsPage() {
@@ -38,6 +40,7 @@ const MIN_LIMIT_DAYS = 1;
 const MAX_LIMIT_DAYS = 3650;
 const STALE_BACKUP_DAYS = 7;
 const MONO_CLASS = "mono text-ink";
+const LIMIT_RANGE_MESSAGE = "validation.limitRange";
 
 const limitsAsText = (s: Settings) =>
   Object.fromEntries(
@@ -48,6 +51,7 @@ function Limits({ settings }: { settings: Settings }) {
   const { t } = useTranslation();
   const [values, setValues] = useState<Record<string, string>>(() => limitsAsText(settings));
   const [errors, setErrors] = useState<Record<string, string>>({});
+  useFieldMessagesLanguageReset(setErrors);
   const save = useAction((b: unknown) => api.patch<Settings>("/settings", b), {
     quiet422: true,
     success: t("settings.limitsSaved"),
@@ -60,7 +64,7 @@ function Limits({ settings }: { settings: Settings }) {
       const v = values[s.key].trim();
       if (v === "") limits[s.key] = null;
       else if (!/^\d+$/.test(v) || Number(v) < MIN_LIMIT_DAYS || Number(v) > MAX_LIMIT_DAYS)
-        errs[s.key] = t("validation.limitRange");
+        errs[s.key] = LIMIT_RANGE_MESSAGE;
       else limits[s.key] = Number(v);
     }
     setErrors(errs);
@@ -106,7 +110,7 @@ function Limits({ settings }: { settings: Settings }) {
               </span>
               {errors[s.key] && (
                 <span className="err text-[11px]" style={{ color: "var(--over)" }}>
-                  {errors[s.key]}
+                  {showMessage(errors[s.key])}
                 </span>
               )}
             </span>

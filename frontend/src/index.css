@@ -389,10 +389,9 @@ p {
   }
   .page-title {
     flex: 1 1 0;
-    min-width: min(100%, 18rem);
+    min-width: min(100%, 16rem);
   }
 
-  /* A drawn chevron, so the arrow sits inside the box with the same 12px inset as the text. */
   .language-picker {
     position: relative;
     flex: none;

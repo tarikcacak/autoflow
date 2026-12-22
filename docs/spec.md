@@ -150,7 +150,7 @@ The backend enforces all of these rules. The frontend only offers moves that are
 - A shipment groups several cars into one truck or container load, with carrier, tracking number, departure and arrival dates.
 - A shipment's stage is one of Awaiting pickup, In transit or Arrived.
 - A car can be added to a shipment only if its stage equals the shipment's stage and the shipment has not arrived. A car belongs to at most one open shipment.
-- When a shipment moves one step forward or back, all of its cars move with it in one transaction. Each car gets a stage event with the note "Moved with shipment {reference}". The app writes this note itself, so it is shown in the picked language ("Mit Sendung {reference} bewegt", "Movido con el envío {reference}"), and that includes notes saved before languages were added. The notes "Car added" and "Restored to Sourcing" are shown in the picked language too. Notes are stored in English, and notes people type on a move stay as they were typed.
+- When a shipment moves one step forward or back, all of its cars move with it in one transaction. Each car gets a stage event with the note "Moved with shipment {reference}". The app writes this note itself, so it is shown in the picked language ("Mit Sendung {reference} bewegt", "Movido con el envío {reference}"), and that includes notes saved before languages were added. The notes "Car added" and "Restored to Sourcing" and the deal-cancel notes ("Reservation cancelled, deposit kept.", "Sale cancelled, deposit refunded." and the other two combinations) are shown in the picked language too. The shipment note stays translated after the shipment is deleted. Notes are stored in English, each event remembers which app note it carries, and notes people type on a move stay exactly as they were typed, even when they match an app note word for word.
 - Once a shipment has arrived, its cars are no longer locked and move on their own. The shipment can't move back from Arrived if any of its cars has moved past Arrived.
 - Removing a car from a shipment leaves the car's stage unchanged.
 
@@ -203,7 +203,7 @@ These are SQLAlchemy Core tables. Every table has `id` (an integer primary key),
 | `suppliers` | name, kind (`auction`, `dealer`, `private`), country, contact_name, phone, email, notes |
 | `customers` | name, phone, email, city, notes |
 | `cars` | vin (nullable, unique among cars that aren't dropped), make, model, year, mileage_km, fuel (`petrol`, `diesel`, `hybrid`, `electric`, `lpg`, `other`), color, location, supplier_id → suppliers, asking_price (cents + currency), stage, stage_entered_at, status (`active`, `dropped`), dropped_reason, notes |
-| `stage_events` | car_id, from_stage, to_stage, kind (`move`, `cancel`, `drop`, `restore`), note, shipment_id (nullable), at |
+| `stage_events` | car_id, from_stage, to_stage, kind (`move`, `cancel`, `drop`, `restore`), note, shipment_id (nullable), app_note and app_note_args (the English template and arguments of the note the app wrote, nullable), at |
 | `costs` | car_id, category, description, amount_cents, currency, rate_to_eur, vat_reclaimable (nullable), incurred_on |
 | `sales` | car_id, customer_id, status (`reserved`, `sold`, `cancelled`), deposit (cents, currency, rate), reserved_on, sale_price (cents, currency, rate), sale_vat_cents, sold_on, delivered_on, cancelled_on, deposit_outcome (`kept`, `refunded`), notes. Each car has at most one sale that is not cancelled. |
 | `leads` | customer_id, car_id (nullable), status (`new`, `contacted`, `viewing`, `negotiating`, `won`, `lost`), follow_up_on, notes |
@@ -254,7 +254,7 @@ The layout follows **Mockup B, "Phases"** (`docs/mockups/autoflow-final.html`). 
 ### Language
 
 - **Language picker:** a dropdown in the page header, just before the light/dark toggle, on every page. It lists each language in its own words: **English**, **Deutsch** and **Español**. It has the same 38 px height as the other header controls and shows the current language. On phones it stays beside the light/dark toggle in the page header.
-- **Instant change:** picking a language updates every word on the page at once, without a reload, and keeps the page, its filters, open dialogs and anything typed into a form. Data already loaded from the server, such as error messages and stage labels, is fetched again in the new language.
+- **Instant change:** picking a language updates every word on the page at once, without a reload, and keeps the page, its filters, open dialogs and anything typed into a form. An amount being typed is rewritten in the new language's number style (`15000.50` becomes `15000,50`). Error messages the app writes itself change language at once. Error messages already sent by the server are cleared, because they were written in the old language, and come back in the new one on the next save. Data already loaded from the server, such as stage labels, is fetched again in the new language.
 - **Remembered:** the choice is saved in localStorage and used again after a reload. With nothing saved, the app is in English. It does not read the device or browser language.
 - **What changes:** every label, button, heading, placeholder, empty state, tooltip, error and confirmation, the stage, phase, cost category, fuel, lead status and shipment mode names, the page titles and the browser tab title. Dates, month names and numbers follow the language (for example `22 Dec 2026` / `22. Dez. 2026` / `22 dic 2026`). The page's `lang` attribute follows the language, so screen readers read it correctly.
 - **What stays:** data people typed in, including the notes they type on a move, VINs, references, tracking numbers, the currency of every amount and the product name AutoFlow.
@@ -275,7 +275,7 @@ The title is a greeting ("Good morning", "Guten Morgen", "Buenos días") with th
   - **Money tied up (EUR)**, with how many cars it covers.
   - **Profit this month (EUR)**, with the number sold and the average margin.
   - **Sold per month**: a small bar chart of the last 12 months, 36 px tall, with the current month highlighted.
-- **Stuck cars:** a two-column grid of cards sorted by most overdue. Each card shows the car, its days over the limit ("+11 d"), the stage badge, "days of limit" and the location, with the badge and the days on one line. Clicking a card opens the car.
+- **Stuck cars:** a two-column grid of cards sorted by most overdue. Each card shows the car, its days over the limit ("+11 d"), the stage badge and "days of limit" on one line, and the location on the line below. When a long stage name leaves no room, the days move under the badge rather than overflow. Clicking a card opens the car.
 - **Follow-ups due:** leads with `follow_up_on` today or earlier, most overdue first. Each shows the customer, the car (or the lead's note when it has no car), a note and when it was due, with overdue items in Raspberry.
 
 ### Inventory
@@ -349,7 +349,7 @@ The design follows `docs/BRAND.md`, in the direction of Mockup B (see `docs/mock
 - **Instrument Sans** for all UI text, at weight 400 for body and 600 for headings.
 - **Instrument Serif** only for the empty-state lines and the app tagline.
 - **JetBrains Mono** for VINs, amounts in tables, tracking numbers and IDs, with tabular figures so numbers line up.
-- The root font size is 16 px, so spacing follows the 8 px grid. Scale: 13 px for table text, 14 px body (set on `body`, with the font's normal line height; paragraphs use 1.45), 16 px for panel titles, 24 px for page titles and 32 px for stat-tile numbers.
+- The root font size is 16 px, so spacing follows the 8 px grid. Scale: 13 px for table text, 14 px body (set on `body`, with the font's normal line height; paragraphs use 1.45), 16 px for panel titles, 24 px for page titles and 30 px for stat-tile numbers.
 
 ### Colour
 
@@ -386,9 +386,9 @@ The badges are pill-shaped, with a 15% tint of the phase colour as the fill and 
 
 ### Shape and spacing
 
-- Panels have a 12 px radius, **no outline** and a soft shadow (`0 1px 2px rgb(7 59 76 / 6%)`). Dark mode uses no shadow.
+- Panels have a 14 px radius, **no outline** and a soft two-layer shadow (`0 1px 2px rgb(7 59 76 / 6%), 0 4px 16px rgb(7 59 76 / 4%)`). Dark mode uses no shadow.
 - No single-edge borders and no rule across the top of the page. Table rows are separated by alternating row tints, not lines.
-- An 8 px spacing grid, with 24 px of padding inside panels and 32 px around the page on a laptop.
+- An 8 px spacing grid, with 24 px of padding inside panels and 28 px above and below and 36 px to the sides of the page on a laptop.
 - No gradient fills.
 
 ### Tone

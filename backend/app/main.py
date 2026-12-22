@@ -139,7 +139,19 @@ def _add_error_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(StarletteHTTPException)
     async def _http(_: Request, e: StarletteHTTPException):
-        return _error(e.status_code, "http", str(e.detail))
+        return _error(e.status_code, "http", _http_message(e.status_code))
+
+
+HTTP_NOT_FOUND_MESSAGE = "This address was not found."
+HTTP_NOT_ALLOWED_MESSAGE = "This action is not allowed at this address."
+HTTP_OTHER_MESSAGE = "The request could not be handled (status {status})."
+HTTP_MESSAGES = {404: HTTP_NOT_FOUND_MESSAGE, 405: HTTP_NOT_ALLOWED_MESSAGE}
+
+
+def _http_message(status: int) -> str:
+    if status in HTTP_MESSAGES:
+        return t(HTTP_MESSAGES[status])
+    return t(HTTP_OTHER_MESSAGE, status=status)
 
 
 def _add_routes(app: FastAPI) -> None:

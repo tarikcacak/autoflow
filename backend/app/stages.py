@@ -4,7 +4,7 @@ These rules live only here and in the services that call them. Pure functions, n
 """
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, datetime
 
 from app.i18n import stage_label, t
@@ -30,6 +30,14 @@ PHASES = ["buying", "shipping", "clearing", "preparing", "selling"]
 SHIPMENT_NOTE = "Moved with shipment {reference}"
 CAR_ADDED_NOTE = "Car added"
 RESTORED_NOTE = "Restored to Sourcing"
+CANCEL_NOTES: dict[tuple[str, str], str] = {
+    ("reserved", "kept"): "Reservation cancelled, deposit kept.",
+    ("reserved", "refunded"): "Reservation cancelled, deposit refunded.",
+    ("sold", "kept"): "Sale cancelled, deposit kept.",
+    ("sold", "refunded"): "Sale cancelled, deposit refunded.",
+}
+SHIPMENT_NOTE_SEPARATOR = ". "
+CANCEL_NOTE_SEPARATOR = " "
 SHIPMENT_STAGES = ["awaiting_pickup", "in_transit", "arrived"]
 
 DEFAULT_STAGE_LIMITS: dict[str, int | None] = {
@@ -52,6 +60,23 @@ DEFAULT_STAGE_LIMITS: dict[str, int | None] = {
 TIED_UP_STAGES = STAGE_KEYS[STAGE_KEYS.index("purchased") : STAGE_KEYS.index("reserved") + 1]
 # Stages a car can only enter through a form (reserve, sell, deliver).
 FORM_STAGES = {"reserved", "sold", "delivered"}
+
+
+@dataclass
+class AppNote:
+    """A note the app writes on a stage event, kept as its English template and arguments."""
+
+    template: str
+    args: dict[str, str] = field(default_factory=dict)
+
+    def english(self) -> str:
+        return self.template.format(**self.args)
+
+    def with_typed(self, typed: str | None, separator: str) -> str:
+        text = self.english()
+        if typed and typed.strip():
+            text += f"{separator}{typed.strip()}"
+        return text
 
 
 class RuleError(Exception):

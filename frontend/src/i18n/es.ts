@@ -130,7 +130,7 @@ export const es: Translation = {
     depositOutcome: "Indique si la señal se retuvo o se devolvió.",
     reason: "Introduzca un motivo.",
     wholeKm: "Introduzca kilómetros enteros.",
-    enterField: "Introduzca {{field, lowercase}}.",
+    enterField: "Rellene el campo {{field, lowercase}}.",
     limitRange: "Días enteros de 1 a 3650, o vacío.",
   },
   money: {
@@ -160,7 +160,7 @@ export const es: Translation = {
     averageMargin: "margen medio {{margin}} %",
     soldPerMonth: "Ventas por mes",
     soldPerMonthAria: "Coches vendidos por mes, {{range}}",
-    range: "de {{from}} a {{to}}",
+    range: "De {{from}} a {{to}}",
     stuckCars: "Coches atascados",
     overLimit: "{{count}} por encima del límite de su etapa",
     nothingStuck: "No hay nada atascado. Todos los coches están dentro del límite de su etapa.",

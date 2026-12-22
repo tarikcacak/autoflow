@@ -178,7 +178,8 @@ describe("Dashboard", () => {
     expect(screen.getByText("2 over their stage limit")).toBeInTheDocument();
     expect(first).toHaveAttribute("href", "/cars/1");
     expect(first).toHaveTextContent("+5 d");
-    expect(first).toHaveTextContent("12 of 7 days · Munich");
+    expect(within(first).getByText("12 of 7 days")).toBeInTheDocument();
+    expect(within(first).getByText("Munich")).toBeInTheDocument();
     expect(second).toHaveTextContent("10 of 7 days");
     expect(second).not.toHaveTextContent("Munich");
   });

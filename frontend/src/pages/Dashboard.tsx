@@ -226,13 +226,15 @@ function DashboardBody({ d }: { d: D }) {
                   <span className="mono font-medium text-right text-over">
                     {t("dashboard.overDays", { count: c.over })}
                   </span>
-                  <span className="col-span-2 text-[12px] text-muted flex gap-2 items-center">
+                  <span className="col-span-2 flex flex-wrap gap-x-2 gap-y-1 items-center text-[12px] text-muted">
                     <StageBadge stage={c.stage} />
-                    <span className="min-w-0">
+                    <span className="whitespace-nowrap">
                       {t("dashboard.daysOfLimit", { days: c.days, limit: c.limit })}
-                      {c.location ? ` · ${c.location}` : ""}
                     </span>
                   </span>
+                  {c.location && (
+                    <span className="col-span-2 text-[12px] text-muted">{c.location}</span>
+                  )}
                 </Link>
               ))}
             </div>

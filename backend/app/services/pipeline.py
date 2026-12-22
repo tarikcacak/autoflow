@@ -11,9 +11,13 @@ from app.i18n import stage_label, t
 from app.services.cars import get_car
 from app.services.common import add_event, car_facts, get_row, open_sale, set_stage, validate_vin
 from app.stages import (
+    CANCEL_NOTE_SEPARATOR,
+    CANCEL_NOTES,
     CAR_ADDED_NOTE,
     RESTORED_NOTE,
     SHIPMENT_NOTE,
+    SHIPMENT_NOTE_SEPARATOR,
+    AppNote,
     check_cancel,
     check_drop,
     check_move,
@@ -74,7 +78,7 @@ def cancel_sale(
             {"deposit_outcome": t("Pick kept or refunded.")},
         )
     sale = open_sale(conn, car_id)
-    what = "Reservation" if car["stage"] == "reserved" else "Sale"
+    app_note = AppNote(CANCEL_NOTES[(car["stage"], deposit_outcome)])
     if sale:
         conn.execute(
             db.sales.update()
@@ -86,10 +90,8 @@ def cancel_sale(
                 updated_at=now,
             )
         )
-    text = f"{what} cancelled, deposit {deposit_outcome}."
-    if note and note.strip():
-        text += f" {note.strip()}"
-    set_stage(conn, car, "listed", now, "cancel", text)
+    text = app_note.with_typed(note, CANCEL_NOTE_SEPARATOR)
+    set_stage(conn, car, "listed", now, "cancel", text, app_note=app_note)
     return get_car(conn, car_id, now)
 
 
@@ -129,23 +131,56 @@ def restore_car(conn: Connection, car_id: int, now: datetime) -> dict:
             updated_at=now,
         )
     )
-    add_event(conn, car_id, None, "sourcing", "restore", now, RESTORED_NOTE)
+    add_event(
+        conn,
+        car_id,
+        None,
+        "sourcing",
+        "restore",
+        now,
+        RESTORED_NOTE,
+        app_note=AppNote(RESTORED_NOTE),
+    )
     return get_car(conn, car_id, now)
 
 
-APP_NOTES = (CAR_ADDED_NOTE, RESTORED_NOTE)
-NOTE_SEPARATOR = ". "
+APP_NOTES = (CAR_ADDED_NOTE, RESTORED_NOTE, *CANCEL_NOTES.values())
+OPENING_NOTES = (CAR_ADDED_NOTE, RESTORED_NOTE)
 
 
-def _shown_note(note: str | None, reference: str | None) -> str | None:
-    if note in APP_NOTES:
-        return t(note)
-    if note is None or reference is None:
+def _stored_app_note(event: dict) -> AppNote | None:
+    if not event["app_note"]:
+        return None
+    return AppNote(event["app_note"], event["app_note_args"] or {})
+
+
+def _earlier_shipment_note(note: str, reference: str | None) -> AppNote | None:
+    if reference is None:
+        return None
+    app_note = AppNote(SHIPMENT_NOTE, {"reference": reference})
+    english = app_note.english()
+    if note == english or note.startswith(english + SHIPMENT_NOTE_SEPARATOR):
+        return app_note
+    return None
+
+
+def _earlier_app_note(event: dict, reference: str | None) -> AppNote | None:
+    note = event["note"]
+    if event["kind"] == "cancel":
+        return next((AppNote(c) for c in CANCEL_NOTES.values() if note.startswith(c)), None)
+    if event["from_stage"] is None and note in OPENING_NOTES:
+        return AppNote(note)
+    return _earlier_shipment_note(note, reference)
+
+
+def _shown_note(event: dict, reference: str | None) -> str | None:
+    note = event["note"]
+    if note is None:
+        return None
+    app_note = _stored_app_note(event) or _earlier_app_note(event, reference)
+    if app_note is None or not note.startswith(app_note.english()):
         return note
-    english = SHIPMENT_NOTE.format(reference=reference)
-    if note != english and not note.startswith(english + NOTE_SEPARATOR):
-        return note
-    return t(SHIPMENT_NOTE, reference=reference) + note[len(english) :]
+    return t(app_note.template, **app_note.args) + note[len(app_note.english()) :]
 
 
 def timeline(conn: Connection, car_id: int) -> list[dict]:
@@ -167,7 +202,7 @@ def timeline(conn: Connection, car_id: int) -> list[dict]:
             "from_label": stage_label(r["from_stage"]) if r["from_stage"] else None,
             "to_stage": r["to_stage"],
             "to_label": stage_label(r["to_stage"]) if r["to_stage"] else None,
-            "note": _shown_note(r["note"], refs.get(r["shipment_id"])),
+            "note": _shown_note(dict(r), refs.get(r["shipment_id"])),
             "shipment": {"id": r["shipment_id"], "reference": refs.get(r["shipment_id"])}
             if r["shipment_id"]
             else None,

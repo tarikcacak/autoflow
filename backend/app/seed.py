@@ -18,7 +18,7 @@ from sqlalchemy.engine import Connection
 from app import config, db, migrate
 from app.money import rate_for
 from app.services.common import landed_costs_by_car
-from app.stages import CAR_ADDED_NOTE, STAGE_KEYS
+from app.stages import CANCEL_NOTES, CAR_ADDED_NOTE, STAGE_KEYS
 
 SUPPLIERS = [
     (
@@ -662,6 +662,7 @@ def _seed_stage_history(conn: Connection, now: datetime, car: _SeededCar) -> Non
         to_stage="sourcing",
         kind="move",
         note=CAR_ADDED_NOTE,
+        app_note=CAR_ADDED_NOTE,
         at=car.moments[0],
     )
     for k in range(1, car.stage_index + 1):
@@ -867,7 +868,8 @@ def _seed_cancelled_reservation(
         from_stage="reserved",
         to_stage="listed",
         kind="cancel",
-        note="Reservation cancelled, deposit kept. Buyer's financing fell through.",
+        note=f"{CANCEL_NOTES[('reserved', 'kept')]} Buyer's financing fell through.",
+        app_note=CANCEL_NOTES[("reserved", "kept")],
         at=datetime.combine(cancelled_on, datetime.min.time()) + timedelta(hours=15),
     )
     conn.execute(
@@ -910,6 +912,7 @@ def _seed_dropped_car(
         to_stage="sourcing",
         kind="move",
         note=CAR_ADDED_NOTE,
+        app_note=CAR_ADDED_NOTE,
         at=now - timedelta(days=20),
     )
     _ins(

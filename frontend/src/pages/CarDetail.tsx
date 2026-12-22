@@ -17,6 +17,7 @@ import { useToast } from "../components/Toast";
 import { translate } from "../i18n";
 import { api } from "../lib/api";
 import { applyServerErrors, moneyIn, todayISO } from "../lib/forms";
+import { useFieldMessagesLanguageReset, useFormLanguageReset } from "../lib/languageReset";
 import { formatDate, formatDateTime, formatDecimalText, formatNumber } from "../lib/format";
 import { centsToInput, formatMoney, rateToInput } from "../lib/money";
 import { useAction, useCar, useCustomerOptions, useSupplierOptions } from "../lib/queries";
@@ -306,11 +307,22 @@ function Overview({ car }: { car: Car }) {
     watch,
     setError,
     setValue,
+    getValues,
+    clearErrors,
     formState: { errors, isDirty, isSubmitting },
     reset,
   } = useForm<OverviewForm>({
     resolver: zodResolver(overviewSchema),
     values,
+    resetOptions: { keepDirtyValues: true },
+  });
+  useFormLanguageReset({
+    errors,
+    clearErrors,
+    getValues,
+    setValue,
+    setFormError,
+    amounts: ["asking"],
   });
   const save = useAction((body: unknown) => api.patch<Car>(`/cars/${car.id}`, body), {
     quiet422: true,
@@ -428,7 +440,7 @@ function Overview({ car }: { car: Car }) {
             type="button"
             className="btn ghost"
             disabled={!isDirty}
-            onClick={() => reset(values)}
+            onClick={() => reset(values, { keepDirtyValues: false })}
           >
             {t("overview.undo")}
           </button>
@@ -692,12 +704,22 @@ function AddCostForm({ carId }: { carId: number }) {
     watch,
     setError,
     setValue,
+    getValues,
+    clearErrors,
     reset,
     control,
     formState: { errors, isSubmitting },
   } = useForm<CostForm>({
     resolver: zodResolver(costSchema),
     defaultValues: blank,
+  });
+  useFormLanguageReset({
+    errors,
+    clearErrors,
+    getValues,
+    setValue,
+    setFormError,
+    amounts: ["amount"],
   });
   const save = useAction((body: unknown) => api.post<Cost>(`/cars/${carId}/costs`, body), {
     quiet422: true,
@@ -1114,6 +1136,7 @@ export function LeadDialog({
   });
   const [v, setV] = useState(() => initialLeadValues(lead, carId, customerId));
   const [err, setErr] = useState<Record<string, string>>({});
+  useFieldMessagesLanguageReset(setErr);
   const save = useAction(
     (body: unknown) => (lead ? api.patch(`/leads/${lead.id}`, body) : api.post("/leads", body)),
     {

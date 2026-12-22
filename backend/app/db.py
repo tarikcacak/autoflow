@@ -111,6 +111,8 @@ stage_events = Table(
     Column("kind", String(20), nullable=False),  # move, cancel, drop, restore
     Column("note", Text),
     Column("shipment_id", Integer, ForeignKey("shipments.id")),
+    Column("app_note", String(200)),
+    Column("app_note_args", JSON),
     Column("at", DateTime, nullable=False, default=_now),
 )
 

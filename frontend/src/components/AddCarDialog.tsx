@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { api } from "../lib/api";
 import { applyServerErrors, moneyIn } from "../lib/forms";
+import { useFormLanguageReset } from "../lib/languageReset";
 import { useAction, useSupplierOptions } from "../lib/queries";
 import type { Car } from "../lib/types";
 import { addCarSchema, type AddCarForm } from "../lib/validation";
@@ -40,11 +41,21 @@ export function AddCarDialog({
     setError,
     reset,
     setValue,
+    getValues,
+    clearErrors,
     setFocus,
     formState: { errors, isSubmitting },
   } = useForm<AddCarForm>({
     resolver: zodResolver(addCarSchema),
     defaultValues: blank,
+  });
+  useFormLanguageReset({
+    errors,
+    clearErrors,
+    getValues,
+    setValue,
+    setFormError,
+    amounts: ["purchase"],
   });
   const save = useAction((body: unknown) => api.post<Car>("/cars", body), {
     quiet422: true,

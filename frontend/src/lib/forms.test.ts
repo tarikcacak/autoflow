@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "./api";
 import { applyServerErrors, moneyIn, todayISO } from "./forms";
+import { showMessage } from "./validation";
 
 const UNPROCESSABLE = 422;
 const CONFLICT = 409;
@@ -11,7 +12,9 @@ const buildApiError = (status: number, fields: Record<string, string> = {}) =>
 describe("applyServerErrors", () => {
   it("asks to try again for an unknown error", () => {
     const setError = vi.fn();
-    expect(applyServerErrors(new Error("boom"), setError)).toBe("Something went wrong. Try again.");
+    const message = applyServerErrors(new Error("boom"), setError);
+    expect(message).toBe("errors.genericRetry");
+    expect(showMessage(message)).toBe("Something went wrong. Try again.");
     expect(setError).not.toHaveBeenCalled();
   });
 

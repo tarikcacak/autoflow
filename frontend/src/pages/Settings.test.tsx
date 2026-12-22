@@ -1,5 +1,6 @@
-import { screen, within } from "@testing-library/react";
+import { act, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { i18n } from "../i18n";
 import type { Settings } from "../lib/types";
 import { buildSettings } from "../test/builders";
 import { apiError, mockApi, reply, type MockCall } from "../test/mock-api";
@@ -63,6 +64,16 @@ describe("Settings page", () => {
     const sent = mock.callsTo("PATCH", "/settings")[0].body as Pick<Settings, "stage_limits">;
     expect(sent.stage_limits).toMatchObject({ paid: 10, sourcing: null, delivered: null });
     expect(await screen.findByLabelText("Paid limit in days")).toHaveValue("10");
+  });
+
+  it("shows a limit error in the newly picked language", async () => {
+    const { user } = renderSettings();
+    await user.clear(await screen.findByLabelText("Paid limit in days"));
+    await user.type(limitInput("Paid"), "0");
+    await user.click(saveLimits());
+    expect(screen.getByText("Whole days from 1 to 3650, or empty.")).toBeInTheDocument();
+    await act(() => i18n.changeLanguage("de"));
+    expect(screen.getByText("Ganze Tage von 1 bis 3650, oder leer lassen.")).toBeInTheDocument();
   });
 
   it("rejects limits outside whole days from 1 to 3650 without saving", async () => {

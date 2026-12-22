@@ -134,7 +134,20 @@ No Important findings. The two non-blocking ones are fixed, with tests in `backe
 - Backend: `app/i18n.py` reads `Accept-Language` in a middleware (English fallback), and `t()` looks up the German and Spanish text in `app/messages.py`, keyed on the English text. Every rule, validation, not-found and Pydantic field message, the stage and phase labels and the app's own timeline notes ("Moved with shipment …", "Car added", "Restored to Sourcing", including ones saved before) come back in the request's language. Notes stay stored in English.
 - Layout: the page title shrinks before the header controls wrap, so long German and Spanish subtitles wrap instead of pushing the toggle to a new row. Lane limits stay on one line.
 - Tests: 127 pytest (new `test_i18n.py`: header parsing, fallback, a scan that every `t()` message has both translations with matching placeholders, labels, API messages per language, old and new shipment notes), 408 Vitest (formatting and parsing per language, key parity across the catalogues, the picker), 19 Playwright (new `e2e/language.spec.ts`). Screenshots of the dashboard and pipeline in all three languages are in `docs/changes/multiple-languages/`.
-- Left in English on purpose: sample data and what people type (car locations, notes, cost descriptions such as "Purchase price"), and the deal-cancel note ("Reservation cancelled, deposit kept."), which the spec does not list as translated.
+- Left in English on purpose: sample data and what people type (car locations, notes, cost descriptions such as "Purchase price"). The deal-cancel note is translated since the review fixes below.
+
+## Review and dashboard check fixes (2026-12-22)
+
+From the reviewer's pass over the multiple-languages merge and the ui-check pass over the dashboard:
+
+- **Unsaved Overview edits survive a language change.** The form keeps dirty fields when its values are reset (`resetOptions: { keepDirtyValues: true }`), and Undo still discards them. A typed amount is rewritten in the new number style (`restyleAmount` in `lib/money.ts`), in every money form.
+- **Error messages follow the language.** Messages the app writes are stored as keys and translated when shown (Settings limits, required fields in `RecordForm`, the generic errors). Server messages already on screen are cleared on a language change (`lib/languageReset.ts`).
+- **App notes are translated wherever they are.** Stage events now store `app_note` and `app_note_args` (migration `0002`), so the deal-cancel notes are translated and a shipment note stays translated after its shipment is deleted. Events saved before are recognised by their kind, so a typed move note that reads "Car added" stays as typed.
+- **Framework HTTP errors** (404, 405 and others from FastAPI) come back in the request's language.
+- **Dashboard:** the German header fits on one row at 1280 px (page title min width 16rem). Stuck cards keep the badge and days on one line, with the location on the line below. The Spanish chart caption starts with a capital ("De enero …"), and the Spanish required-field message reads "Rellene el campo …".
+- **Spec §6 now matches the mockup and the code:** 14 px panel radius, the two-layer panel shadow, 30 px stat numbers and 28/36 px page padding.
+- The stray CSS comment in `index.css` is gone.
+- Not changed: `docs/changes/multiple-languages/plan.md` (Radix dropdown vs the native select, light-mode screenshots), because the change folders are history.
 
 ## Still open
 

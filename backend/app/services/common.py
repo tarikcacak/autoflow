@@ -10,7 +10,7 @@ from app import db
 from app.errors import Invalid, NotFound
 from app.i18n import t
 from app.money import MoneyError, known_currency, rate_for, to_eur_cents
-from app.stages import CarFacts
+from app.stages import AppNote, CarFacts
 
 VIN_RE = re.compile(r"^[A-HJ-NPR-Z0-9]{17}$")
 
@@ -150,13 +150,14 @@ def set_stage(
     kind: str = "move",
     note: str | None = None,
     shipment_id: int | None = None,
+    app_note: AppNote | None = None,
 ) -> None:
     conn.execute(
         db.cars.update()
         .where(db.cars.c.id == car["id"])
         .values(stage=to_stage, stage_entered_at=now, updated_at=now)
     )
-    add_event(conn, car["id"], car["stage"], to_stage, kind, now, note, shipment_id)
+    add_event(conn, car["id"], car["stage"], to_stage, kind, now, note, shipment_id, app_note)
 
 
 def add_event(
@@ -168,6 +169,7 @@ def add_event(
     now: datetime,
     note: str | None = None,
     shipment_id: int | None = None,
+    app_note: AppNote | None = None,
 ) -> None:
     conn.execute(
         db.stage_events.insert().values(
@@ -177,6 +179,8 @@ def add_event(
             kind=kind,
             note=note or None,
             shipment_id=shipment_id,
+            app_note=app_note.template if app_note else None,
+            app_note_args=app_note.args if app_note else None,
             at=now,
             created_at=now,
             updated_at=now,

@@ -13,6 +13,7 @@ import { useForm, useWatch } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { api } from "../lib/api";
 import { applyServerErrors, moneyIn, todayISO } from "../lib/forms";
+import { useFormLanguageReset, useMessageLanguageReset } from "../lib/languageReset";
 import { formatNumber } from "../lib/format";
 import { centsToInput, parseAmount } from "../lib/money";
 import { useAction, useCustomerOptions } from "../lib/queries";
@@ -113,6 +114,8 @@ const CANCEL_TEXT = {
   },
 };
 
+const GENERIC_ERROR_MESSAGE = "errors.generic";
+
 const name = (c: Pick<MovableCar, "make" | "model">) => `${c.make} ${c.model}`;
 
 function ReserveDialog({ car, onClose }: { car: MovableCar; onClose: () => void }) {
@@ -125,6 +128,8 @@ function ReserveDialog({ car, onClose }: { car: MovableCar; onClose: () => void 
     watch,
     setError,
     setValue,
+    getValues,
+    clearErrors,
     setFocus,
     formState: { errors, isSubmitting },
   } = useForm<ReserveForm>({
@@ -137,6 +142,14 @@ function ReserveDialog({ car, onClose }: { car: MovableCar; onClose: () => void 
       reserved_on: todayISO(),
       notes: "",
     },
+  });
+  useFormLanguageReset({
+    errors,
+    clearErrors,
+    getValues,
+    setValue,
+    setFormError,
+    amounts: ["deposit"],
   });
   const save = useAction((body: unknown) => api.post<Car>(`/cars/${car.id}/reserve`, body), {
     quiet422: true,
@@ -232,6 +245,7 @@ function SellDialog({ car, onClose }: { car: MovableCar; onClose: () => void }) 
     setError,
     setValue,
     getValues,
+    clearErrors,
     control,
     formState: { errors, isSubmitting },
   } = useForm<SellForm>({
@@ -244,6 +258,14 @@ function SellDialog({ car, onClose }: { car: MovableCar; onClose: () => void }) 
       sold_on: todayISO(),
       notes: "",
     },
+  });
+  useFormLanguageReset({
+    errors,
+    clearErrors,
+    getValues,
+    setValue,
+    setFormError,
+    amounts: ["sale_price", "sale_vat"],
   });
   useEffect(() => {
     const ask = detail.data?.asking_price;
@@ -342,6 +364,7 @@ function DeliverDialog({ car, onClose }: { car: MovableCar; onClose: () => void 
   const [date, setDate] = useState(todayISO());
   const dateInput = useRef<HTMLInputElement>(null);
   const [error, setErr] = useState<string | null>(null);
+  useMessageLanguageReset(setErr);
   const save = useAction((body: unknown) => api.post<Car>(`/cars/${car.id}/deliver`, body), {
     quiet422: true,
     success: t("moves.delivered", { car: name(car) }),
@@ -353,7 +376,7 @@ function DeliverDialog({ car, onClose }: { car: MovableCar; onClose: () => void 
       await save.mutateAsync({ delivered_on: date });
       onClose();
     } catch (er) {
-      setErr(er instanceof Error ? er.message : t("errors.generic"));
+      setErr(er instanceof Error ? er.message : GENERIC_ERROR_MESSAGE);
     }
   };
   return (
@@ -396,6 +419,7 @@ function CancelDialog({ car, onClose }: { car: MovableCar; onClose: () => void }
   const [outcome, setOutcome] = useState<"" | "kept" | "refunded">("");
   const [note, setNote] = useState("");
   const [error, setErr] = useState<string | null>(null);
+  useMessageLanguageReset(setErr);
   const isReservation = car.stage === "reserved";
   const text = isReservation ? CANCEL_TEXT.reservation : CANCEL_TEXT.sale;
   const save = useAction((body: unknown) => api.post<Car>(`/cars/${car.id}/cancel-sale`, body), {
@@ -409,7 +433,7 @@ function CancelDialog({ car, onClose }: { car: MovableCar; onClose: () => void }
       await save.mutateAsync({ deposit_outcome: outcome, note: note || null });
       onClose();
     } catch (er) {
-      setErr(er instanceof Error ? er.message : t("errors.generic"));
+      setErr(er instanceof Error ? er.message : GENERIC_ERROR_MESSAGE);
     }
   };
   return (
@@ -475,6 +499,7 @@ function DropDialog({ car, onClose }: { car: MovableCar; onClose: () => void }) 
   const [reason, setReason] = useState("");
   const reasonInput = useRef<HTMLInputElement>(null);
   const [error, setErr] = useState<string | null>(null);
+  useMessageLanguageReset(setErr);
   const save = useAction((body: unknown) => api.post<Car>(`/cars/${car.id}/drop`, body), {
     quiet422: true,
     success: t("moves.dropped", { car: name(car) }),
@@ -486,7 +511,7 @@ function DropDialog({ car, onClose }: { car: MovableCar; onClose: () => void }) 
       await save.mutateAsync({ reason });
       onClose();
     } catch (er) {
-      setErr(er instanceof Error ? er.message : t("errors.generic"));
+      setErr(er instanceof Error ? er.message : GENERIC_ERROR_MESSAGE);
     }
   };
   return (

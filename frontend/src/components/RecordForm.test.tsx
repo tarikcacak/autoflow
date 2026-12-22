@@ -1,6 +1,7 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+import { i18n } from "../i18n";
 import { ApiError } from "../lib/api";
 import { blankFrom, RecordForm, type FieldDef } from "./RecordForm";
 
@@ -97,6 +98,25 @@ describe("RecordForm", () => {
       notes: null,
     });
     expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it("shows a missing-field message in the newly picked language", async () => {
+    const { user } = renderForm();
+    await user.click(screen.getByRole("button", { name: SUBMIT }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Enter the name.");
+    await act(() => i18n.changeLanguage("de"));
+    expect(screen.getByRole("alert")).toHaveTextContent("Bitte Name angeben.");
+  });
+
+  it("clears server messages when the language changes", async () => {
+    const onSubmit = vi.fn(() =>
+      Promise.reject(new ApiError(UNPROCESSABLE, "error", "Check", { email: "Bad email" })),
+    );
+    const { user } = renderForm({ onSubmit, initial: { name: "A", country: "de" } });
+    await user.click(screen.getByRole("button", { name: SUBMIT }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Bad email");
+    await act(() => i18n.changeLanguage("de"));
+    expect(screen.queryByText("Bad email")).not.toBeInTheDocument();
   });
 
   it("shows server field errors next to their fields", async () => {
