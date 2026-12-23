@@ -2,7 +2,11 @@
 
 Part of the [AutoFlow spec](../spec.md).
 
-`npm test` runs all three suites, even when an earlier one fails, prints a PASS/FAIL summary per suite and exits non-zero if any test fails (`scripts/test-all.mjs`). It needs nothing else running.
+`npm test` runs all three suites, even when an earlier one fails, prints a PASS/FAIL summary per suite and exits non-zero if any test fails (`scripts/test-all.mjs`). It needs nothing else running, no internet connection and no secrets.
+
+- **No test touches Supabase**, with or without the settings in `.env`. The backend tests use SQLite databases and temporary folders of their own.
+- **Signing in under test:** the end-to-end tests, and any other script that drives the app in a browser to check it, sign in as made-up people through a stand-in for Supabase Auth that runs on the same machine. Nobody's real password is used. The stand-in is part of the tests, and the deployed app can't be switched to it.
+- **Every unit test runs in under a second** on a development computer, because CI is much slower.
 
 - **Backend (pytest):**
   - Money: EUR, the BAM peg and USD rates. Rounding is half-up per line, and totals equal the sum of the lines.
@@ -15,10 +19,13 @@ Part of the [AutoFlow spec](../spec.md).
   - The seed guard, `--force` and `--empty`.
   - Remove sample data, including keeping sample records that hold real work.
   - Backups, including failures.
-  - The host and origin checks.
+  - Sign-in: every API route refuses a missing, invalid or expired token, and a person named in the request is ignored.
+  - Who added and last changed each kind of record, including "Sample data".
+  - Search across every type, ignoring case, including letters outside English.
+  - The host and origin checks, on a computer and on Render's address.
   - Sale edits keep the selling rules.
   - Error messages, field messages and stage labels come back in the language named by `Accept-Language`, and in English when it is missing or unknown. Every backend message exists in all three languages.
-- **Frontend (Vitest):** money, number and date formatting in each language, next and previous stages and the allowed moves (including the shipment lock), phase grouping and stuck badges, form validation (including amounts typed with a decimal comma), the theme toggle, the language picker and its saved choice, every translation key existing in all three languages, and the colour contrast of every token pair.
+- **Frontend (Vitest):** money, number and date formatting in each language, next and previous stages and the allowed moves (including the shipment lock), phase grouping and stuck badges, form validation (including amounts typed with a decimal comma), the sign-in screen, the user menu and its Light, Dark and System choices, the grouped search results, the language picker and its saved choice, every translation key existing in all three languages, and the colour contrast of every token pair.
 - **End-to-end (Playwright with installed Chrome, temporary data):**
   - Add a car with its purchase cost, then find it by VIN with search.
   - Move a car with its button, and drag one to the next lane.
@@ -28,6 +35,13 @@ Part of the [AutoFlow spec](../spec.md).
   - Check that dashboard figures change after a sale.
   - A stuck car shows on the dashboard and on the board.
   - Inventory search, filters and sorting, which survive a reload.
-  - Dark and light mode.
+  - Signed out, pages show the sign-in screen. Signing in opens the page asked for, and signing out returns to the sign-in screen.
+  - Two people work on the same car, and each one's name shows on what they did.
+  - The header search finds and opens each type of record.
+  - Light, dark and System, picked in the user menu, with System following the device.
   - The language picker: switching to German and Spanish changes the page at once without a reload, the choice is still in place after a reload, and English is used when nothing is saved.
   - Layout measurements against the mockup (`e2e/design.spec.ts`).
+
+## Acceptance criteria
+
+- (Criterion 14) `npm run check` passes and never touches Supabase, with or without the settings in `.env`.

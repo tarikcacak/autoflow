@@ -27,4 +27,4 @@ Part of the [AutoFlow spec](../spec.md).
 ## Screens
 
 - A list showing reference, mode, carrier, stage, car count, departure and expected arrival.
-- The detail page has the shipment's fields, its car list with Add car and Remove, and stage buttons ("Mark in transit", "Mark arrived") that move every car.
+- The detail page has the shipment's fields, who added and last changed it, its car list with Add car and Remove, and stage buttons ("Mark in transit", "Mark arrived") that move every car.

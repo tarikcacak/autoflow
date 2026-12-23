@@ -4,19 +4,46 @@ Part of the [AutoFlow spec](../spec.md).
 
 ## Product decisions
 
-- (Decision 3) **No sign-in, so the app only talks to this machine.** With no accounts, anyone who can reach the server can read and change everything.
-   - The backend listens on `127.0.0.1` only. Opening it to the office network is a deliberate config change, documented together with this risk in `docs/STATUS.md`.
-   - Binding to `127.0.0.1` doesn't stop the browser, since any website open in it can send requests to the app. So the app answers only requests addressed to `127.0.0.1`, `localhost` or `::1` (`400` otherwise), which blocks DNS rebinding. It accepts a change only from a page on one of those hosts (`403` otherwise).
-   - Opening the app to the office network also means adding the machine's address with `AUTOFLOW_ALLOWED_HOSTS`.
+- (Decision 12) **Supabase holds the data, and Render runs the app.** The team shares one AutoFlow at its `onrender.com` address.
+   - The records are in Postgres on Supabase, the uploaded files in a private Supabase Storage bucket, and the accounts in Supabase Auth. Nothing that has to last is kept on Render, because its free plan wipes the disk on every restart.
+   - Only the backend reaches the records and the files. Supabase's own data API gives no access to AutoFlow's tables or bucket, even to someone who has the publishable key.
 - (Decision 5) **Schema changes never mean "drop and reseed".** Schema changes go through Alembic migrations, which work with SQLAlchemy Core, so the "no raw SQL" rule still holds. The app runs migrations at start.
+
+## Hosting
+
+- **One web service** on Render's free plan: FastAPI serves the built frontend and the API from one address. `render.yaml` describes it. The Supabase settings are entered in Render and never written in that file.
+- Migrations run when the service starts. If one fails, the service doesn't start.
+- Render checks that the app is up by asking for the front page, because every API route needs a sign-in.
+- The free plan puts the service to sleep when nobody uses it, so the first page after a quiet spell can take about a minute.
+- The built app runs on a computer the same way as on Render, with the same start command and the settings from `.env`.
+
+## Settings
+
+| Name | What it is |
+|------|------------|
+| `DATABASE_URL` | The Postgres database on Supabase |
+| `SUPABASE_URL` | The Supabase project's address |
+| `SUPABASE_PUBLISHABLE_KEY` | The key the browser uses to sign in |
+
+- On a computer they are in `.env`, which is gitignored. On Render they are entered in the service's settings.
+- The database address, and whatever gives the backend access to the files, never reach the browser. The project address and the publishable key do.
+- If a setting is missing, the app doesn't start, and says which one. The tests need none of them.
+
+## Who can reach the app
+
+- Anyone can open the address, and only people with an account get past the sign-in screen (see [sign-in.md](sign-in.md)).
+- On a computer the backend listens on `127.0.0.1` only. On Render it listens where Render tells it to.
+- The app answers only requests addressed to its own `onrender.com` name, `127.0.0.1`, `localhost` or `::1` (`400` otherwise). It accepts a change only from a page on one of those hosts (`403` otherwise). `AUTOFLOW_ALLOWED_HOSTS` adds other names.
 
 ## Data model conventions
 
-These are SQLAlchemy Core tables. Every table has `id` (an integer primary key), `created_at` and `updated_at`. Sample rows have `is_sample = true`.
+These are SQLAlchemy Core tables. Every table has `id` (an integer primary key), `created_at` and `updated_at`. Sample rows have `is_sample = true`. The tables for records people add also have `created_by` and `updated_by` (see [sign-in.md](sign-in.md)).
+
+Times are recorded in the company's timezone, Europe/Sarajevo, wherever the app runs. "Today" and "this month" mean the same everywhere.
 
 ## API conventions
 
-The API is JSON under `/api`. Errors look like `{ "error": { "code", "message", "fields"? } }`. Rule violations return `409` and validation errors return `422`. The frontend sends the chosen language with every request in the `Accept-Language` header (`en`, `de` or `es`). The backend writes error messages, field messages and stage labels in that language, and falls back to English when the header is missing or names another language. Error `code`s, stage keys and every other value stay the same in every language. List endpoints accept `page`, `page_size` (default 25), `sort` and `order`, and return `{ items, total }`.
+The API is JSON under `/api`. Every route needs a signed-in person and answers `401` without one. Errors look like `{ "error": { "code", "message", "fields"? } }`. Rule violations return `409` and validation errors return `422`. The frontend sends the chosen language with every request in the `Accept-Language` header (`en`, `de` or `es`). The backend writes error messages, field messages and stage labels in that language, and falls back to English when the header is missing or names another language. Error `code`s, stage keys and every other value stay the same in every language. List endpoints accept `page`, `page_size` (default 25), `sort` and `order`, and return `{ items, total }`.
 
 | Area | Endpoints |
 |------|-----------|
@@ -24,7 +51,7 @@ The API is JSON under `/api`. Errors look like `{ "error": { "code", "message", 
 
 Every request runs in a single transaction, so a write that changes more than one row, such as a pipeline move, a sale or a shipment move, is all-or-nothing. The transaction commits before the response is sent, so the client's next request always sees the change.
 
-When the frontend has been built (`npm run build`), the backend also serves the app itself.
+When the frontend has been built (`npm run build`), the backend also serves the app itself. The app's own files load without a sign-in, so that the sign-in screen can be shown. They hold no company data.
 
 ## Implementation notes
 
@@ -38,14 +65,18 @@ The stack and commands are as described in `docs/TECH_STACK.md`. The libraries a
   - Recharts for the charts
   - React Hook Form with Zod for forms
   - Tailwind CSS with the brand tokens as theme variables
-  - Radix UI primitives for dialogs, menus and tabs
+  - Radix UI primitives for dialogs, menus (including the user menu) and tabs
   - `@fontsource/*` for the fonts
 - **Backend:**
   - FastAPI
   - Pydantic v2
   - SQLAlchemy Core
   - Alembic (`backend/migrations/`)
-  - uvicorn, bound to `127.0.0.1`
+  - uvicorn, bound to `127.0.0.1` on a computer
   - Python `Decimal` for all money math
 - **Where the rules live:** the stage rules in `backend/app/stages.py` and the services, and the money rules in `backend/app/money.py`. The frontend asks the API which moves are allowed. "Now" is injected into the services, so tests can freeze the clock.
-- **Data location:** `data/autoflow.db` and `data/uploads/`. `AUTOFLOW_DATA_DIR` points it at another folder. Tests use a temporary data folder and never touch `data/`.
+- **Data location:** Postgres and Supabase Storage. The tests use their own SQLite databases and temporary folders for files, and never touch Supabase.
+
+## Acceptance criteria
+
+- (Criterion 11) The built app runs on a computer the way Render runs it, signed in against Supabase.

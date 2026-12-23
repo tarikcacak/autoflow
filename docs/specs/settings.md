@@ -5,13 +5,14 @@ Part of the [AutoFlow spec](../spec.md).
 ## Product decisions
 
 - (Decision 2) **Sample data and real data share one database, and real data is protected.**
-   - A new database is filled with realistic sample data, so the app is useful to explore from the first run.
+   - A new database is filled with realistic sample data, so the app is useful to explore from the first run. New means that it had no AutoFlow tables before the app started, so a database emptied on purpose stays empty after a restart.
+   - `npm run seed` works on the database in `DATABASE_URL`, which is the one the whole team shares. A reset replaces everyone's records and removes the uploaded files that belonged to them. Accounts and the `users` table are left alone.
    - `npm run seed` refuses to run if the database holds any record that is not sample data, unless it is given `--force`.
    - `npm run seed -- --empty` creates a clean database for real use.
    - Sample rows carry an `is_sample` flag, and a Settings action, "Remove sample data", deletes them.
-   - Real work done on a sample car is never deleted. A sample car that someone added a cost, a document, a sale or a lead to, or put in a shipment, is kept as a real car with its whole history. Sample suppliers, customers and shipments that real records still use are kept too. Whatever is kept stops being sample data, so Settings stops offering the removal.
+   - Real work done on a sample car is never deleted by "Remove sample data". A sample car that someone added a cost, a document, a sale or a lead to, or put in a shipment, is kept as a real car with its whole history. Sample suppliers, customers and shipments that real records still use are kept too. Whatever is kept stops being sample data, so Settings stops offering the removal.
    - Uploaded files are deleted only after the database change is saved.
-- (Decision 4) **Backups.** The SQLite file and the uploaded files are the only copy of the company's data. Everything lives in one `data/` folder (gitignored) that holds the database and the uploads. `npm run backup` copies it into a timestamped zip. The zip is written under a temporary name and renamed when complete, and only then is the backup time recorded. Settings shows when the last backup was made. If the zip is complete but its time can't be saved, the command says so and keeps the zip. A failure prints a plain message and leaves no partial zip. Automatic off-site backup is not offered.
+- (Decision 4) **Backups.** `npm run backup` copies the team's records and uploaded files from Supabase to the computer it runs on, as a timestamped zip in `backups/`. The zip holds every table, as a SQLite file, and every uploaded file. Accounts and passwords stay in Supabase and are not in it. The zip is written under a temporary name and renamed when complete, and only then is the backup time recorded. Settings shows when the last backup was made, by anyone on the team. If the zip is complete but its time can't be saved, the command says so and keeps the zip. A failure prints a plain message and leaves no partial zip. Backups are not made automatically, and there is no command that restores one into Supabase.
 
 ## Data model
 

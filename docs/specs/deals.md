@@ -29,4 +29,4 @@ The rules for moving a car to Reserved, Sold and Delivered, and for cancelling a
 
 ## Leads screen
 
-- **Leads**: which customer is interested in which car, and when to follow up. A list with status, customer, car, follow-up date and an overdue marker. Each lead can be added from a customer or from a car.
+- **Leads**: which customer is interested in which car, and when to follow up. A list with status, customer, car, follow-up date and an overdue marker. Each lead can be added from a customer or from a car. Its form shows who added and last changed it, and opens straight from the header search.

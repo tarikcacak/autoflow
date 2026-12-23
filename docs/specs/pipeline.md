@@ -24,13 +24,13 @@ Every car is always in exactly one stage. The stages, in order:
 
 The phases are Buying (Einkauf, Compra), Shipping (Transport, Transporte), Clearing (Verzollung, Aduana), Preparing (Vorbereitung, Preparación) and Selling (Verkauf, Venta). The keys never change with the language. Only the labels shown on screen do.
 
-`dropped` is a separate status. It is only reachable from Sourcing. Dropped cars leave the board and the dashboard but can still be found by search. They are archived, not deleted.
+`dropped` is a separate status. It is only reachable from Sourcing. Dropped cars leave the board and the dashboard but can still be found by [search](search.md). They are archived, not deleted.
 
 ## Moving a car
 
 The backend enforces all of these rules. The frontend only offers moves that are allowed.
 
-- **Forward one step or back one step** are the only ordinary moves. A car cannot skip stages. Every move creates a `stage_event` with its time, its from and to stages, and an optional note, so each car has a full timeline.
+- **Forward one step or back one step** are the only ordinary moves. A car cannot skip stages. Every move creates a `stage_event` with its time, its from and to stages, who made it, and an optional note, so each car has a full timeline.
 - **Requirements to enter a stage:**
   - Purchased: VIN, make, model, year and supplier are set.
   - Paid: a `purchase` cost exists.

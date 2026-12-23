@@ -10,7 +10,7 @@ Part of the [AutoFlow spec](../spec.md).
 
 ## Screen
 
-The title is a greeting ("Good morning", "Guten Morgen", "Buenos días") with the date and the number of cars in the pipeline beneath it.
+The title is a greeting ("Good morning", "Guten Morgen", "Buenos días") with the date and the number of cars in the pipeline beneath it. The greeting follows the time on the person's own device. Every other date on the page follows the company's timezone.
 
 - **Where the cars are:** one panel with five phase blocks side by side (Buying, Shipping, Clearing, Preparing, Selling). Each block is tinted in its phase colour and shows:
   - the phase name;

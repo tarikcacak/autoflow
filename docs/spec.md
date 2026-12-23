@@ -10,6 +10,8 @@ This page is the summary. The detail is in one file per area. Read the ones your
 
 | Area | What it covers |
 |------|----------------|
+| [sign-in.md](specs/sign-in.md) | Signing in and out, people, the user menu, who added and last changed each record |
+| [search.md](specs/search.md) | The header search and the matching rules for every search |
 | [cars.md](specs/cars.md) | The car record and VIN rule, Inventory, Car detail, the Add car form, documents and photos |
 | [pipeline.md](specs/pipeline.md) | Stages and phases, moving, dropping and deleting a car, cancelling a deal, the shipment lock, stuck limits, the board |
 | [shipments.md](specs/shipments.md) | Grouping cars into loads and moving them together |
@@ -19,8 +21,8 @@ This page is the summary. The detail is in one file per area. Read the ones your
 | [dashboard.md](specs/dashboard.md) | The dashboard's figures and panels |
 | [settings.md](specs/settings.md) | The Settings page, sample data, seeding and backups |
 | [language.md](specs/language.md) | English, German and Spanish, and the language picker |
-| [design.md](specs/design.md) | Page layout, header and global search, form conventions, type, colour, tone, responsive and dark mode |
-| [platform.md](specs/platform.md) | Who can reach the app, API and data conventions, transactions, migrations, libraries, where data lives |
+| [design.md](specs/design.md) | Page layout and header, form conventions, type, colour, tone, responsive layout and themes |
+| [platform.md](specs/platform.md) | Supabase and Render, settings, who can reach the app, API and data conventions, transactions, migrations, libraries |
 | [testing.md](specs/testing.md) | What the three test suites cover |
 
 ### Product decisions
@@ -31,7 +33,7 @@ These shape the whole product. Each one is settled and the rest of this spec fol
 |----------|---------|------|
 | 1 | The look comes from `BRAND.md` | [design.md](specs/design.md) |
 | 2 | Sample data and real data | [settings.md](specs/settings.md) |
-| 3 | No sign-in, this machine only | [platform.md](specs/platform.md) |
+| 3 | Everyone signs in | [sign-in.md](specs/sign-in.md) |
 | 4 | Backups | [settings.md](specs/settings.md) |
 | 5 | Schema changes | [platform.md](specs/platform.md) |
 | 6 | VAT is typed in | [money.md](specs/money.md) |
@@ -40,10 +42,12 @@ These shape the whole product. Each one is settled and the rest of this spec fol
 | 9 | The product name | [design.md](specs/design.md) |
 | 10 | Kept deposits | [deals.md](specs/deals.md) |
 | 11 | Language is per browser | [language.md](specs/language.md) |
+| 12 | Supabase holds the data, Render runs the app | [platform.md](specs/platform.md) |
+| 13 | Every record says who added and changed it | [sign-in.md](specs/sign-in.md) |
 
 ### Old section numbers
 
-Code comments and older docs refer to sections of the spec from when it was one file. "Spec concern N" means product decision N.
+Code comments and older docs refer to sections of the spec from when it was one file. "Spec concern N" means product decision N. Decision 3 used to say that there was no sign-in and the app only talked to its own machine. What remains of that rule, the host and origin checks, is in [platform.md](specs/platform.md).
 
 | Section | Now in |
 |---------|--------|
@@ -76,18 +80,18 @@ AutoFlow gives every car one record that follows it from the moment it is found 
 - **Purchasing / logistics**: adds cars, records purchases and costs, tracks shipments and customs.
 - **Sales**: manages customers and leads, reserves and sells cars.
 
-Everyone sees everything: there is no sign-in yet.
+Everyone signs in with their own account and works on the same records. Everyone sees everything and can do everything (see [sign-in.md](specs/sign-in.md)).
 
 **This is for a real company.** A small import/export business uses it with real data. Expect fewer than about 300 cars a year and 1–5 people using it.
 
 ## Constraints
 
-- **Runs locally and offline.** It runs on one office machine and does not depend on the internet or any outside service.
+- **On the web, and online only.** The team shares one AutoFlow, hosted on Render with its data, files and sign-in on Supabase. It needs an internet connection (see [platform.md](specs/platform.md)). The tests run without one.
 - **English, German and Spanish.** Every label and message is available in all three languages. English is the default, and the user picks the language in the page header (see [language.md](specs/language.md)).
 
 ## What success looks like
 
-- Anyone can find any car and see its stage, location, costs and history in a few seconds.
+- Anyone on the team can find any car and see its stage, location, costs and history in a few seconds.
 - Moving a car to its next stage takes one drag or one click.
 - The owner can see stock value, profit and stuck cars without opening a spreadsheet.
 - The profit shown for a sold car matches its recorded costs and sale price exactly.
@@ -101,13 +105,15 @@ Once the company is using it:
 
 ## Scope
 
-AutoFlow is a local, single-company web app. It covers the car pipeline, costs and profit, suppliers, customers and leads, reservations and sales, shipments, documents and photos, a dashboard and settings.
+AutoFlow is a web app for one company, shared by its team. It covers sign-in, search across every record, the car pipeline, costs and profit, suppliers, customers and leads, reservations and sales, shipments, documents and photos, a dashboard and settings.
 
 Not part of the product today:
 
-- Sign-in, user accounts and roles (planned, with Supabase)
-- Hosted database and file storage (planned, with Supabase)
-- Deployment (planned, on Render)
+- Roles and permissions
+- A sign-up page, a password reset, and signing in with Google or magic links
+- Working offline
+- Moving the data in an existing local SQLite file or `data/uploads/` to Supabase
+- A command that restores a backup into Supabase
 - Email or push notifications
 - VIN decoding from an outside service
 - Generating invoices or contracts as PDFs

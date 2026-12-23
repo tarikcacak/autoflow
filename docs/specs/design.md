@@ -5,7 +5,7 @@ Part of the [AutoFlow spec](../spec.md).
 ## Product decisions
 
 - (Decision 1) **The look comes from `BRAND.md`.** Midnight and Sea Mist as the base, Sea Green as the primary colour, panels with no outline, and no purple anywhere. Stage colours are grouped by phase using brand colours (see Stage colours below).
-- (Decision 7) **Offline means bundled fonts.** The fonts come from the `@fontsource` npm packages and are bundled with the app. There are no CDN links.
+- (Decision 7) **The fonts are bundled.** They come from the `@fontsource` npm packages and are bundled with the app. There are no CDN links.
 - (Decision 9) **The product is called AutoFlow.** The name sits in a single constant in the frontend.
 
 ## Layout
@@ -14,8 +14,9 @@ The layout follows **Mockup B, "Phases"** (`docs/mockups/autoflow-final.html`). 
 
 - **Brand mark:** at the top of the sidebar, a car icon in a 32 px Sea Green rounded square (9 px radius) with a Midnight line icon, followed by the word **AutoFlow** in Instrument Sans 700. There is no letter mark and no gradient.
 - **Sidebar** on the left with: Dashboard, Inventory, Pipeline, Shipments, Customers, Leads, Suppliers and, at the bottom, Settings. The Dashboard item carries a Raspberry badge with the number of stuck cars. On phones the sidebar collapses into a top bar with a menu button.
-- **Page header:** the page title and a one-line summary on the left. On the right are the global search (VIN, make or model, which jumps straight to a car), the language picker, the light/dark toggle and **Add car**.
+- **Page header:** the page title and a one-line summary on the left. On the right are the search across every record (see [search.md](search.md)), the language picker, the user menu under the person's initials (see [sign-in.md](sign-in.md)) and **Add car**.
 - The content area holds panels.
+- **Signed out**, there is no sidebar or page header, only the sign-in screen (see [sign-in.md](sign-in.md)).
 
 ## Forms
 
@@ -79,7 +80,11 @@ Plain business language with short labels such as "Add cost", "Move to In transi
 
 German and Spanish follow the same tone: plain, short and down to earth, written as a native business user would say it, not translated word for word. When a message speaks to the user, German uses the formal "Sie" and Spanish the formal "usted". Short button labels use the infinitive in both ("Kosten hinzufügen", "Añadir coste", "Nach Unterwegs verschieben", "Mover a En tránsito").
 
-### Responsive and dark mode
+### Responsive layout and themes
 
 - Laptop first, at 1280 px and wider, and usable on a phone. From 768 px down, the sidebar collapses, tables drop to their key columns and the board shows one column at a time.
-- Dark mode follows the system setting by default and can be changed from the toggle, which remembers the choice in localStorage.
+- **Themes:** the user menu offers Light, Dark and System. System follows the device's setting and changes with it while the app is open. The choice is remembered in localStorage, so it belongs to the browser and not to the account. With nothing saved, the theme is System.
+
+## Acceptance criteria
+
+- (Criterion 10) The theme picked in the user menu is still in place after a reload, and System follows the device's setting.

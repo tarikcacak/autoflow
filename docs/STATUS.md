@@ -141,6 +141,10 @@ No Important findings. The two non-blocking ones are fixed, with tests in `backe
 - `docs/spec.md` is now a short summary with an index, and the detail lives in one file per product area in `docs/specs/`. What the spec says didn't change. The page also maps the old section numbers, which code comments still use, to the new files.
 - `AGENTS.md` says to read `docs/spec.md` first, then only the area files a change touches, and to update them in the same change. `docs/REVIEW.md` checks the area files too. No code changed.
 
+## Multi-user spec (2026-12-23)
+
+- `docs/spec.md` and the area files describe the product with sign-in, search across every record, the user menu, Supabase and Render, as it will be once the `multi-user` change is merged. New files: `docs/specs/sign-in.md` and `docs/specs/search.md`. Nothing is built yet, so until the merge the spec is ahead of the code.
+
 ## Still open
 
 - Spec concern 6: the accountant should check one sample month of profit before "profit trusted" counts as met. VAT amounts are typed in, and the app does not calculate VAT.

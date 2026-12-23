@@ -19,7 +19,7 @@ Part of the [AutoFlow spec](../spec.md).
 - **Net sale (EUR)** = (sale price − sale VAT), converted at the sale's rate. Sale VAT must be below the sale price.
 - **Profit (EUR)** = net sale − landed cost. **Margin** = profit ÷ net sale, shown to one decimal place. Profit exists only for cars in Sold or Delivered.
 - **Money tied up** = the total landed cost of every car from Purchased through Reserved that has not been dropped.
-- **Profit this month** = the total profit of sales whose `sold_on` date falls in the current calendar month, in the machine's local timezone.
+- **Profit this month** = the total profit of sales whose `sold_on` date falls in the current calendar month, in the company's timezone (see [platform.md](platform.md)). It doesn't depend on where the app runs.
 - Every money value goes over the API as `{ "cents": 123450, "currency": "EUR" }`. The frontend formats it in the chosen language, always with the amount's own currency:
 
   | Language | EUR | BAM | USD |

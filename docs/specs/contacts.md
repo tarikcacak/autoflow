@@ -17,4 +17,4 @@ Part of the [AutoFlow spec](../spec.md).
 
 ## Screens
 
-- **Suppliers and customers**: list pages with search, and detail pages with their editable fields and related records.
+- **Suppliers and customers**: list pages with search, and detail pages with their editable fields, related records, and who added and last changed them.
