@@ -1,12 +1,16 @@
+import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { apiError, mockApi, reply } from "../test/mock-api";
+import { TEST_TOKEN, apiError, fileReply, mockApi, reply, saveSession } from "../test/mock-api";
 import { api, ApiError, buildQuery } from "./api";
+import { startAuth, useAuth } from "./auth";
 
 const SERVER_ERROR = 500;
+const NOT_FOUND = 404;
+const UNAUTHORIZED = 401;
+const UNAVAILABLE = 503;
 const UNPROCESSABLE = 422;
 const NO_CONTENT = 204;
-const OFFLINE_MESSAGE =
-  "Can't reach the AutoFlow server. Check that it is running, then try again.";
+const OFFLINE_MESSAGE = "AutoFlow can't be reached. Check your internet connection and try again.";
 
 async function caught(promise: Promise<unknown>): Promise<ApiError> {
   try {
@@ -65,6 +69,19 @@ describe("api", () => {
     expect(body.get("file")).toBeInstanceOf(File);
   });
 
+  it("loads a file with its own type", async () => {
+    mockApi({ "GET /documents/1/file": fileReply("content", "application/pdf") });
+    const file = await api.file("/documents/1/file");
+    expect(file.type).toBe("application/pdf");
+    await expect(file.text()).resolves.toBe("content");
+  });
+
+  it("turns a refused file into an ApiError", async () => {
+    mockApi({ "GET /documents/1/file": apiError(NOT_FOUND, "That file is gone.") });
+    const error = await caught(api.file("/documents/1/file"));
+    expect(error).toMatchObject({ status: NOT_FOUND, message: "That file is gone." });
+  });
+
   it("turns an error reply into an ApiError with its fields", async () => {
     mockApi({ "POST /cars": apiError(UNPROCESSABLE, "Check the form.", { vin: "Bad VIN" }) });
     const error = await caught(api.post("/cars", {}));
@@ -99,5 +116,61 @@ describe("api", () => {
     );
     const error = await caught(api.get("/cars"));
     expect(error).toMatchObject({ status: 0, code: "offline", message: OFFLINE_MESSAGE });
+  });
+});
+
+describe("api when signed in", () => {
+  async function signedIn(routes: Record<string, unknown>) {
+    const mock = mockApi(routes);
+    saveSession();
+    await startAuth();
+    const { result } = renderHook(() => useAuth());
+    return { mock, auth: result };
+  }
+
+  it("sends the token with every kind of request", async () => {
+    const { mock } = await signedIn({
+      "GET /cars": [],
+      "POST /cars": {},
+      "PATCH /cars/1": {},
+      "DELETE /cars/1": reply(NO_CONTENT),
+      "POST /cars/1/documents": {},
+      "GET /documents/1/file": fileReply("content", "application/pdf"),
+    });
+    await api.get("/cars");
+    await api.post("/cars");
+    await api.patch("/cars/1", {});
+    await api.del("/cars/1");
+    await api.upload("/cars/1/documents", new File(["pdf"], "invoice.pdf"));
+    await api.file("/documents/1/file");
+    const sent = mock.calls.filter((c) => c.path !== "/config.json");
+    expect(sent).toHaveLength(6);
+    expect(new Set(sent.map((c) => c.authorization))).toEqual(new Set([`Bearer ${TEST_TOKEN}`]));
+  });
+
+  it("asks for a new sign-in after a 401", async () => {
+    const { auth } = await signedIn({ "GET /cars": apiError(UNAUTHORIZED, "Sign in.") });
+    await act(async () => {
+      expect((await caught(api.get("/cars"))).status).toBe(UNAUTHORIZED);
+    });
+    expect(auth.current).toEqual({ status: "signedOut", wasSignedOut: true });
+  });
+
+  it("stays signed in when the server can't check the sign-in", async () => {
+    const { auth } = await signedIn({ "GET /cars": apiError(UNAVAILABLE, "Try again.") });
+    const error = await caught(api.get("/cars"));
+    expect(error.status).toBe(UNAVAILABLE);
+    expect(auth.current.status).toBe("signedIn");
+  });
+
+  it("stays signed in without a connection", async () => {
+    const { auth } = await signedIn({
+      "GET /cars": () => {
+        throw new TypeError("Failed to fetch");
+      },
+    });
+    const error = await caught(api.get("/cars"));
+    expect(error).toMatchObject({ code: "offline", message: OFFLINE_MESSAGE });
+    expect(auth.current.status).toBe("signedIn");
   });
 });

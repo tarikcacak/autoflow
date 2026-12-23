@@ -2,8 +2,8 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query
 
-from app.routes.deps import Conn, Now, Order, PageNo, PageSize
-from app.schemas import CarCreate, CarUpdate
+from app.routes.deps import Conn, CurrentStamp, Now, Order, PageNo, PageSize
+from app.schemas import CarCreate, CarUpdate, WholeNumber
 from app.services import cars
 
 router = APIRouter(tags=["cars"])
@@ -16,8 +16,8 @@ def list_cars(
     q: str | None = None,
     stage: Annotated[list[str] | None, Query()] = None,
     make: str | None = None,
-    year_from: int | None = None,
-    year_to: int | None = None,
+    year_from: WholeNumber | None = None,
+    year_to: WholeNumber | None = None,
     location: str | None = None,
     status: str | None = None,
     stuck: bool | None = None,
@@ -55,20 +55,20 @@ def filters(conn: Conn):
 
 
 @router.post("/cars", status_code=201)
-def create_car(body: CarCreate, conn: Conn, now: Now):
-    return cars.create_car(conn, body.data(), now)
+def create_car(body: CarCreate, conn: Conn, stamp: CurrentStamp):
+    return cars.create_car(conn, body.data(), stamp)
 
 
 @router.get("/cars/{car_id}")
-def get_car(car_id: int, conn: Conn, now: Now):
+def get_car(car_id: WholeNumber, conn: Conn, now: Now):
     return cars.get_car(conn, car_id, now)
 
 
 @router.patch("/cars/{car_id}")
-def update_car(car_id: int, body: CarUpdate, conn: Conn, now: Now):
-    return cars.update_car(conn, car_id, body.data(), now)
+def update_car(car_id: WholeNumber, body: CarUpdate, conn: Conn, stamp: CurrentStamp):
+    return cars.update_car(conn, car_id, body.data(), stamp)
 
 
 @router.delete("/cars/{car_id}", status_code=204)
-def delete_car(car_id: int, conn: Conn):
+def delete_car(car_id: WholeNumber, conn: Conn):
     cars.delete_car(conn, car_id)

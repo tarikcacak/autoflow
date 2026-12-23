@@ -4,6 +4,7 @@ import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "vite";
 
 const apiPort = process.env.AUTOFLOW_PORT ?? "8000";
+const backend = `http://127.0.0.1:${apiPort}`;
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
@@ -12,7 +13,7 @@ export default defineConfig({
     host: "127.0.0.1",
     port: Number(process.env.AUTOFLOW_WEB_PORT ?? 5173),
     strictPort: true,
-    proxy: { "/api": `http://127.0.0.1:${apiPort}` },
+    proxy: { "/api": backend, "/config.json": backend },
   },
   test: {
     environment: "jsdom",

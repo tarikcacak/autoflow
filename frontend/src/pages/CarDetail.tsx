@@ -12,10 +12,12 @@ import { Icon } from "../components/Icon";
 import { PageHeader } from "../components/Layout";
 import { MoneyInput } from "../components/MoneyInput";
 import { useMoves } from "../components/MoveController";
+import { RecordAuthors, personName } from "../components/RecordAuthors";
 import { Empty, ErrorBox, Loading } from "../components/States";
 import { useToast } from "../components/Toast";
 import { translate } from "../i18n";
 import { api } from "../lib/api";
+import { useFileOpener, useFileUrl } from "../lib/file-url";
 import { applyServerErrors, moneyIn, todayISO } from "../lib/forms";
 import { formatDate, formatDateTime, formatDecimalText, formatNumber } from "../lib/format";
 import { centsToInput, formatMoney, rateToInput } from "../lib/money";
@@ -300,6 +302,9 @@ function Overview({ car }: { car: Car }) {
   const suppliers = useSupplierOptions();
   const [formError, setFormError] = useState<string | null>(null);
   const values = overviewValues(car);
+  // The saved supplier needs an option before the list arrives, or the browser shows "No supplier".
+  const savedSupplier = car.supplier_id ? [{ id: car.supplier_id, name: car.supplier_name }] : [];
+  const supplierOptions = suppliers.data ?? savedSupplier;
   const {
     register,
     handleSubmit,
@@ -345,7 +350,7 @@ function Overview({ car }: { car: Car }) {
             {(id) => (
               <select id={id} className="input" {...register("supplier_id")}>
                 <option value="">{t("overview.noSupplier")}</option>
-                {suppliers.data?.map((s) => (
+                {supplierOptions.map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.name}
                   </option>
@@ -465,6 +470,7 @@ function Overview({ car }: { car: Car }) {
             <dt className="text-muted">{t("overview.landedCost")}</dt>
             <dd className="mono">{formatMoney(car.landed_cost)}</dd>
           </dl>
+          <RecordAuthors record={car} className="mt-4" />
         </section>
       </div>
     </div>
@@ -510,6 +516,7 @@ function Timeline({ carId }: { carId: number }) {
                 )}
                 {ev.to_stage && <StageBadge stage={ev.to_stage} short />}
                 <span className="text-muted text-[12px] mono">{formatDateTime(ev.at)}</span>
+                <span className="text-muted text-[12px]">{personName(ev.created_by)}</span>
               </div>
               {ev.note && <p className="mt-1">{ev.note}</p>}
               {ev.shipment && (
@@ -575,7 +582,10 @@ function Costs({ car }: { car: Car }) {
                           </span>
                         )}
                       </td>
-                      <td>{c.description ?? "—"}</td>
+                      <td>
+                        {c.description ?? "—"}
+                        <RecordAuthors record={c} className="min-w-[220px]" />
+                      </td>
                       <td className="mono">{formatDate(c.incurred_on)}</td>
                       <td className="num">
                         {formatMoney(c.amount)}
@@ -804,6 +814,9 @@ function Documents({ carId }: { carId: number }) {
   const remove = useAction((id: number) => api.del(`/documents/${id}`), {
     success: t("documents.removed"),
   });
+  const openFile = useFileOpener();
+  const openDocument = (doc: Doc) =>
+    openFile(doc).catch((error: Error) => toast(error.message, "error"));
   const send = (files: FileList | null) => {
     if (!files) return;
     for (const f of Array.from(files)) {
@@ -860,25 +873,7 @@ function Documents({ carId }: { carId: number }) {
         ) : (
           <div className="grid gap-3 grid-cols-2 sm:grid-cols-3 lg:grid-cols-4">
             {photos.map((p) => (
-              <figure key={p.id} className="relative group">
-                <a href={p.url} target="_blank" rel="noreferrer">
-                  <img
-                    src={p.url}
-                    alt={p.original_name}
-                    className="w-full aspect-[4/3] object-cover rounded-[10px]"
-                  />
-                </a>
-                <figcaption className="text-[12px] text-muted mt-1 truncate">
-                  {p.original_name}
-                </figcaption>
-                <button
-                  className="btn danger small absolute top-2 right-2 opacity-0 group-hover:opacity-100 focus:opacity-100"
-                  aria-label={t("documents.remove", { name: p.original_name })}
-                  onClick={() => remove.mutate(p.id)}
-                >
-                  <Icon name="trash" />
-                </button>
-              </figure>
+              <PhotoTile key={p.id} photo={p} onRemove={() => remove.mutate(p.id)} />
             ))}
           </div>
         )}
@@ -892,36 +887,96 @@ function Documents({ carId }: { carId: number }) {
         ) : (
           <ul className="flex flex-col gap-1">
             {files.map((d, i) => (
-              <li
+              <DocumentRow
                 key={d.id}
-                className="flex items-center gap-3 px-3 py-2 rounded-[10px]"
-                style={{ background: i % 2 === 0 ? "var(--faint)" : undefined }}
-              >
-                <Icon name="file" />
-                <a
-                  className="ink-link flex-1 truncate"
-                  href={d.url}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  {d.original_name}
-                </a>
-                <span className="mono text-[12px] text-muted">
-                  {t("documents.size", { size: formatNumber(d.size_bytes / BYTES_PER_KB) })}
-                </span>
-                <button
-                  className="link"
-                  aria-label={t("documents.remove", { name: d.original_name })}
-                  onClick={() => remove.mutate(d.id)}
-                >
-                  <Icon name="trash" className="!w-[15px] !h-[15px]" />
-                </button>
-              </li>
+                doc={d}
+                shaded={i % 2 === 0}
+                onOpen={() => openDocument(d)}
+                onRemove={() => remove.mutate(d.id)}
+              />
             ))}
           </ul>
         )}
       </section>
     </div>
+  );
+}
+
+function PhotoTile({ photo, onRemove }: { photo: Doc; onRemove: () => void }) {
+  const { t } = useTranslation();
+  const { objectUrl, error } = useFileUrl(photo.url);
+  return (
+    <figure className="relative group">
+      {objectUrl ? (
+        <a href={objectUrl} target="_blank" rel="noreferrer">
+          <img
+            src={objectUrl}
+            alt={photo.original_name}
+            className="w-full aspect-[4/3] object-cover rounded-[10px]"
+          />
+        </a>
+      ) : (
+        <div
+          className="w-full aspect-[4/3] rounded-[10px] p-3 text-[12px] text-muted"
+          style={{ background: "var(--faint)" }}
+        >
+          {error?.message}
+        </div>
+      )}
+      <figcaption className="text-[12px] text-muted mt-1 truncate">
+        {photo.original_name}
+      </figcaption>
+      <RecordAuthors record={photo} />
+      <button
+        className="btn danger small absolute top-2 right-2 opacity-0 group-hover:opacity-100 focus:opacity-100"
+        aria-label={t("documents.remove", { name: photo.original_name })}
+        onClick={onRemove}
+      >
+        <Icon name="trash" />
+      </button>
+    </figure>
+  );
+}
+
+function DocumentRow({
+  doc,
+  shaded,
+  onOpen,
+  onRemove,
+}: {
+  doc: Doc;
+  shaded: boolean;
+  onOpen: () => void;
+  onRemove: () => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <li
+      className="flex items-center gap-3 px-3 py-2 rounded-[10px]"
+      style={{ background: shaded ? "var(--faint)" : undefined }}
+    >
+      <Icon name="file" />
+      <div className="flex-1 min-w-0">
+        <button
+          type="button"
+          className="block max-w-full truncate text-left font-semibold text-strong cursor-pointer hover:underline"
+          onClick={onOpen}
+        >
+          {doc.original_name}
+        </button>
+        <RecordAuthors record={doc} />
+      </div>
+      <span className="mono text-[12px] text-muted">
+        {t("documents.size", { size: formatNumber(doc.size_bytes / BYTES_PER_KB) })}
+      </span>
+      <button
+        className="link"
+        aria-label={t("documents.remove", { name: doc.original_name })}
+        onClick={onRemove}
+      >
+        <Icon name="trash" className="!w-[15px] !h-[15px]" />
+      </button>
+    </li>
   );
 }
 
@@ -1022,6 +1077,7 @@ function SaleTab({ car }: { car: Car }) {
                   </>
                 )}
               </dl>
+              <RecordAuthors record={s} className="mt-3" />
             </div>
           ))}
         </div>
@@ -1213,6 +1269,7 @@ export function LeadDialog({
             />
           )}
         </Field>
+        {lead && <RecordAuthors record={lead} />}
         <FormError message={leadFormError(err)} />
         <div className="flex justify-end gap-2">
           <button type="button" className="btn ghost" onClick={onClose}>

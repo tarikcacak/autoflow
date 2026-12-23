@@ -1,5 +1,7 @@
 """Sample data and the seed guard.
 
+Works on the database in DATABASE_URL, which the whole team shares. Accounts and the users table stay.
+
 npm run seed                 refuses if the database holds real (non-sample) records
 npm run seed -- --force      wipes everything, real data included, and loads the sample data
 npm run seed -- --empty      a clean, empty database for real use (also needs --force if real data exists)
@@ -7,18 +9,21 @@ npm run seed -- --empty      a clean, empty database for real use (also needs --
 
 import math
 import random
-import shutil
 import sys
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 
 from sqlalchemy import select
-from sqlalchemy.engine import Connection
+from sqlalchemy.engine import Connection, Engine
+from sqlalchemy.exc import SQLAlchemyError
 
 from app import config, db, migrate
+from app.clock import company_now
+from app.commands import plain_reason
 from app.money import rate_for
 from app.services.common import landed_costs_by_car
 from app.stages import CAR_ADDED_NOTE, STAGE_KEYS
+from app.storage import FileStore, FileStoreError, stored_path, supabase_file_store
 
 SUPPLIERS = [
     (
@@ -1049,42 +1054,77 @@ def wipe(conn: Connection) -> None:
     )
 
 
+REFUSAL = (
+    "The database holds real records (not sample data), so it was not reset.\n"
+    "Make a backup first with: npm run backup\n"
+    "Then, if you really want to replace everything, run: npm run seed -- --force"
+)
+EMPTY_DONE = "The database is now empty and ready for real data."
+SAMPLE_DONE = "Sample data loaded."
+
+
 class SeedRefused(Exception):
     pass
 
 
-def run_seed(
-    data_dir=None, force: bool = False, empty: bool = False, now: datetime | None = None
-) -> str:
-    base = data_dir or config.data_dir()
-    engine = db.make_engine(config.db_path(base))
-    migrate.upgrade(engine)
+def _uploaded_paths(conn: Connection) -> list[str]:
+    rows = conn.execute(select(db.documents.c.car_id, db.documents.c.stored_name))
+    return [stored_path(row.car_id, row.stored_name) for row in rows]
+
+
+def _replace_records(conn: Connection, force: bool, empty: bool, now: datetime) -> list[str]:
+    """Returns the paths of the uploaded files that belonged to the replaced records."""
+    if has_real_data(conn) and not force:
+        raise SeedRefused(REFUSAL)
+    paths = _uploaded_paths(conn)
+    wipe(conn)
+    if not empty:
+        seed_sample(conn, now)
+    return paths
+
+
+def _delete_files(store: FileStore, paths: list[str]) -> str:
     try:
-        with engine.begin() as conn:
-            if has_real_data(conn) and not force:
-                raise SeedRefused(
-                    "The database holds real records (not sample data), so it was not reset.\n"
-                    "Make a backup first with: npm run backup\n"
-                    "Then, if you really want to replace everything, run: npm run seed -- --force"
-                )
-            wipe(conn)
-            if not empty:
-                seed_sample(conn, now or datetime.now())
+        store.delete(paths)
+    except FileStoreError as e:
+        return f"\nSome of the old uploaded files couldn't be deleted: {e}"
+    return ""
+
+
+def run_seed(
+    engine: Engine,
+    store: FileStore,
+    force: bool = False,
+    empty: bool = False,
+    now: datetime | None = None,
+) -> str:
+    with engine.begin() as conn:
+        migrate.upgrade_within(conn)
+        paths = _replace_records(conn, force, empty, now or company_now())
+    return (EMPTY_DONE if empty else SAMPLE_DONE) + _delete_files(store, paths)
+
+
+def _seed_from_settings(argv: list[str]) -> str:
+    settings = config.load_settings()
+    engine = db.make_postgres_engine(settings.database_url)
+    try:
+        print(f"Working on the shared database at {engine.url.host}.")
+        return run_seed(
+            engine, supabase_file_store(settings), force="--force" in argv, empty="--empty" in argv
+        )
     finally:
         engine.dispose()
-    uploads = config.uploads_dir(base)
-    if uploads.exists():
-        shutil.rmtree(uploads)
-    return "The database is now empty and ready for real data." if empty else "Sample data loaded."
 
 
 def main(argv: list[str]) -> int:
     try:
-        print(run_seed(force="--force" in argv, empty="--empty" in argv))
+        print(_seed_from_settings(argv))
         return 0
-    except SeedRefused as e:
+    except (SeedRefused, config.SettingsError) as e:
         print(str(e), file=sys.stderr)
-        return 1
+    except SQLAlchemyError as e:
+        print(f"The database was not changed: {plain_reason(e)}", file=sys.stderr)
+    return 1
 
 
 if __name__ == "__main__":

@@ -1,6 +1,6 @@
 import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { buildSupplier, page } from "../test/builders";
+import { CHANGED_BY_MARKO, CHANGED_BY_MARKO_LINE, buildSupplier, page } from "../test/builders";
 import { buildSupplierCar } from "../test/builders-records";
 import { apiError, mockApi, reply } from "../test/mock-api";
 import { renderWithApp } from "../test/render";
@@ -93,6 +93,12 @@ describe("Supplier detail", () => {
     expect(screen.getByText("klaus@haus.de")).toBeInTheDocument();
     expect(screen.getByText("Pays fast")).toBeInTheDocument();
     expect(screen.getByText("No cars from this supplier yet.")).toBeInTheDocument();
+  });
+
+  it("shows who added and last changed the supplier", async () => {
+    mockApi({ "GET /suppliers/1": buildSupplier(CHANGED_BY_MARKO) });
+    renderDetail();
+    expect(await screen.findByText(CHANGED_BY_MARKO_LINE)).toBeInTheDocument();
   });
 
   it("shows dashes for missing contact details and no country", async () => {

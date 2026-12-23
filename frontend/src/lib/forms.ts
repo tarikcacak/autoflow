@@ -28,8 +28,13 @@ export function moneyIn(amount: string, currency: Currency, rate?: string): Mone
   return { cents, currency, rate: currency === "USD" ? normalizeRate(rate ?? "") || null : null };
 }
 
-export function todayISO(): string {
-  const d = new Date();
-  const p = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
-}
+const COMPANY_TIMEZONE = "Europe/Sarajevo";
+const ISO_DATE_LOCALE = "sv-SE";
+
+export const todayISO = (): string =>
+  new Date().toLocaleDateString(ISO_DATE_LOCALE, { timeZone: COMPANY_TIMEZONE });
+
+const MS_PER_DAY = 86_400_000;
+
+export const daysBetween = (fromISO: string, toISO: string): number =>
+  Math.round((Date.parse(toISO) - Date.parse(fromISO)) / MS_PER_DAY);

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 import { advance, makeCar, ok } from "./helpers";
 
 async function dragTo(

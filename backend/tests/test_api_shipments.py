@@ -4,6 +4,8 @@ import pytest
 from sqlalchemy import select
 
 from app import db
+from app.matching import ANY_LANGUAGE_COLLATION
+from tests.test_authorship import postgres_statements
 
 
 def make_shipment(api, ref="TR-0142", mode="truck"):
@@ -92,7 +94,7 @@ def test_shipment_can_move_back_while_no_car_moved_on(api, client):
 
 
 def test_shipment_move_is_one_transaction(api, client, engine, monkeypatch):
-    """If moving the second car fails, the first car and the shipment stay where they were."""
+    """If the move fails once its cars have moved, the cars and the shipment stay where they were."""
     ship = make_shipment(api)
     cars = [car_at(api, "awaiting_pickup") for _ in range(2)]
     for c in cars:
@@ -100,16 +102,13 @@ def test_shipment_move_is_one_transaction(api, client, engine, monkeypatch):
 
     from app.services import shipments as svc
 
-    real = svc.set_stage
-    calls = {"n": 0}
+    real = svc.set_stages
 
-    def flaky(conn, car, *a, **kw):
-        calls["n"] += 1
-        if calls["n"] == 2:
-            raise RuntimeError("disk full")
-        return real(conn, car, *a, **kw)
+    def move_the_cars_then_fail(*a, **kw):
+        real(*a, **kw)
+        raise RuntimeError("disk full")
 
-    monkeypatch.setattr(svc, "set_stage", flaky)
+    monkeypatch.setattr(svc, "set_stages", move_the_cars_then_fail)
     with pytest.raises(RuntimeError):
         client.post(f"/api/shipments/{ship['id']}/move", json={"to_stage": "in_transit"})
     with engine.connect() as conn:
@@ -126,6 +125,23 @@ def test_shipment_move_is_one_transaction(api, client, engine, monkeypatch):
             ).scalar()
             == "awaiting_pickup"
         )
+
+
+@pytest.mark.parametrize(
+    ("reference", "status"), [("šped-1_0", 422), (" ŠPED-1_0 ", 422), ("ŠPED-110", 201)]
+)
+def test_a_reference_is_taken_in_any_case(api, client, reference, status):
+    make_shipment(api, "Šped-1_0")
+    r = client.post("/api/shipments", json={"reference": reference, "mode": "truck"})
+    assert r.status_code == status
+
+
+def test_a_reference_is_compared_the_same_way_whatever_the_database_locale(api, client, engine):
+    path = f"/api/shipments/{make_shipment(api)['id']}"
+    with postgres_statements(engine) as statements:
+        api.ok(client.patch(path, json={"reference": "Šped-1"}))
+    checks = [s for s in statements if ANY_LANGUAGE_COLLATION in s]
+    assert len(checks) == 1 and "shipments.reference" in checks[0]
 
 
 def test_shipment_reference_unique_and_delete_guard(api, client):

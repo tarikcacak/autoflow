@@ -1,4 +1,5 @@
 import { expect, type APIRequestContext, type Page } from "@playwright/test";
+import type { Person } from "./auth-stand-in";
 
 const VIN_CHARS = "ABCDEFGHJKLMNPRSTUVWXYZ0123456789";
 export const randomVin = (prefix = "WVW") =>
@@ -16,7 +17,7 @@ export async function ok<T = ApiRecord>(
   resp: Awaited<ReturnType<APIRequestContext["get"]>>,
 ): Promise<T> {
   expect(resp.ok(), await resp.text()).toBeTruthy();
-  return resp.status() === 204 ? (undefined as T) : resp.json();
+  return resp.status() === 204 ? (undefined as T) : ((await resp.json()) as T);
 }
 
 export async function supplier(api: APIRequestContext) {
@@ -79,4 +80,17 @@ export async function advance(api: APIRequestContext, carId: number, to: string)
 
 export async function openCar(page: Page, id: number, tab?: string) {
   await page.goto(`/cars/${id}${tab ? `?tab=${tab}` : ""}`);
+}
+
+export const signInButton = (page: Page) => page.getByRole("button", { name: "Sign in" });
+
+export async function fillSignIn(page: Page, email: string, password: string) {
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill(password);
+  await signInButton(page).click();
+}
+
+export async function signInOnScreen(page: Page, person: Person) {
+  await fillSignIn(page, person.email, person.password);
+  await expect(page.getByRole("button", { name: "Add car" })).toBeVisible();
 }

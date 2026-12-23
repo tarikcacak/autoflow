@@ -1,13 +1,24 @@
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { defineConfig } from "@playwright/test";
+import { E2E_AUTH_PORT, KEYS_PATH, standInUrl } from "./e2e/auth-stand-in";
 
-// The tests start their own servers on a fresh, temporary data folder, so they never touch data/.
 const API_PORT = 8765;
 const WEB_PORT = 5765;
-const dataDir = process.env.AUTOFLOW_E2E_DATA ?? mkdtempSync(join(tmpdir(), "autoflow-e2e-"));
-process.env.AUTOFLOW_E2E_DATA = dataDir; // workers reuse the same folder
+const API_URL = `http://127.0.0.1:${API_PORT}`;
+const WEB_URL = `http://127.0.0.1:${WEB_PORT}`;
+const START_TIMEOUT_MS = 60_000;
+const STOP_TIMEOUT_MS = 5_000;
+
+const ports = {
+  AUTOFLOW_PORT: String(API_PORT),
+  AUTOFLOW_WEB_PORT: String(WEB_PORT),
+  AUTOFLOW_STAND_IN_PORT: String(E2E_AUTH_PORT),
+};
+const server = {
+  env: ports,
+  reuseExistingServer: false,
+  timeout: START_TIMEOUT_MS,
+  gracefulShutdown: { signal: "SIGTERM" as const, timeout: STOP_TIMEOUT_MS },
+};
 
 export default defineConfig({
   testDir: "e2e",
@@ -19,25 +30,18 @@ export default defineConfig({
   // CI also writes an HTML report, which the workflow uploads when the run fails.
   reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : [["list"]],
   use: {
-    baseURL: `http://127.0.0.1:${WEB_PORT}`,
+    baseURL: WEB_URL,
     channel: "chrome",
     viewport: { width: 1440, height: 900 },
     trace: "retain-on-failure",
   },
   webServer: [
     {
-      command: "uv run --directory backend python -m app.main",
-      url: `http://127.0.0.1:${API_PORT}/api/health`,
-      env: { AUTOFLOW_DATA_DIR: dataDir, AUTOFLOW_PORT: String(API_PORT) },
-      reuseExistingServer: false,
-      timeout: 60_000,
+      ...server,
+      command: "npm run stand-in:auth",
+      url: `${standInUrl(E2E_AUTH_PORT)}${KEYS_PATH}`,
     },
-    {
-      command: "npm run dev -w frontend -- --bypass-lock",
-      url: `http://127.0.0.1:${WEB_PORT}`,
-      env: { AUTOFLOW_PORT: String(API_PORT), AUTOFLOW_WEB_PORT: String(WEB_PORT) },
-      reuseExistingServer: false,
-      timeout: 60_000,
-    },
+    { ...server, command: "npm run stand-in:api", url: `${API_URL}/config.json` },
+    { ...server, command: "npm run stand-in:web", url: WEB_URL },
   ],
 });

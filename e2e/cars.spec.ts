@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 import { randomVin, supplier } from "./helpers";
 
 test("add a car with its purchase cost in six fields, then find it by VIN", async ({

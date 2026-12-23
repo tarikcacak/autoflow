@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "./api";
-import { applyServerErrors, moneyIn, todayISO } from "./forms";
+import { applyServerErrors, daysBetween, moneyIn, todayISO } from "./forms";
 
 const UNPROCESSABLE = 422;
 const CONFLICT = 409;
@@ -61,9 +61,31 @@ describe("todayISO", () => {
     vi.useRealTimers();
   });
 
-  it("formats the local date with padded month and day", () => {
+  it("formats the date with padded month and day", () => {
     vi.useFakeTimers();
-    vi.setSystemTime(new Date(2026, 2, 5, 12));
+    vi.setSystemTime(new Date("2026-03-05T12:00:00Z"));
     expect(todayISO()).toBe("2026-03-05");
+  });
+
+  it.each([
+    ["2026-01-31T22:59:00Z", "2026-01-31"],
+    ["2026-01-31T23:00:00Z", "2026-02-01"],
+    ["2026-07-31T21:59:00Z", "2026-07-31"],
+    ["2026-07-31T22:00:00Z", "2026-08-01"],
+  ])("is the company's date at %s, wherever the browser is", (now, today) => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(now));
+    expect(todayISO()).toBe(today);
+  });
+});
+
+describe("daysBetween", () => {
+  it.each([
+    ["2026-12-22", "2026-12-22", 0],
+    ["2026-12-31", "2027-01-01", 1],
+    ["2026-03-28", "2026-03-30", 2],
+    ["2026-12-23", "2026-12-22", -1],
+  ])("counts calendar days from %s to %s", (from, to, days) => {
+    expect(daysBetween(from, to)).toBe(days);
   });
 });

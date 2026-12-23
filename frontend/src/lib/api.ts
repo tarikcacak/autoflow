@@ -1,4 +1,5 @@
 import { currentLanguage, translate } from "../i18n";
+import { accessToken, refuseSignIn } from "./auth";
 
 export class ApiError extends Error {
   status: number;
@@ -27,46 +28,66 @@ export function buildQuery(params?: Params): string {
   return s ? `?${s}` : "";
 }
 
-async function request<T>(
+const OFFLINE_STATUS = 0;
+const NO_CONTENT = 204;
+const UNAUTHORIZED = 401;
+
+type RequestOptions = { body?: unknown; params?: Params };
+
+function buildInit(method: string, body: unknown, token: string | null): RequestInit {
+  const headers: Record<string, string> = { "Accept-Language": currentLanguage() };
+  if (token) headers.Authorization = `Bearer ${token}`;
+  if (body === undefined) return { method, headers };
+  if (body instanceof FormData) return { method, headers, body };
+  headers["Content-Type"] = "application/json";
+  return { method, headers, body: JSON.stringify(body) };
+}
+
+async function toApiError(res: Response): Promise<ApiError> {
+  const data = await res.json().catch(() => null);
+  const err = data?.error;
+  return new ApiError(
+    res.status,
+    err?.code ?? "error",
+    err?.message ?? translate("errors.serverAnswered", { status: res.status }),
+    err?.fields ?? {},
+  );
+}
+
+async function reach(method: string, url: string, body: unknown): Promise<Response> {
+  try {
+    return await fetch(url, buildInit(method, body, await accessToken()));
+  } catch {
+    throw new ApiError(OFFLINE_STATUS, "offline", translate("errors.offline"));
+  }
+}
+
+async function send(
   method: string,
   path: string,
-  body?: unknown,
-  params?: Params,
-): Promise<T> {
-  const init: RequestInit = { method, headers: { "Accept-Language": currentLanguage() } };
-  if (body instanceof FormData) init.body = body;
-  else if (body !== undefined) {
-    init.body = JSON.stringify(body);
-    (init.headers as Record<string, string>)["Content-Type"] = "application/json";
-  }
-  let res: Response;
-  try {
-    res = await fetch(`/api${path}${buildQuery(params)}`, init);
-  } catch {
-    throw new ApiError(0, "offline", translate("errors.offline"));
-  }
-  if (res.status === 204) return undefined as T;
-  const data = await res.json().catch(() => null);
-  if (!res.ok) {
-    const err = data?.error;
-    throw new ApiError(
-      res.status,
-      err?.code ?? "error",
-      err?.message ?? translate("errors.serverAnswered", { status: res.status }),
-      err?.fields ?? {},
-    );
-  }
-  return data as T;
+  { body, params }: RequestOptions = {},
+): Promise<Response> {
+  const res = await reach(method, `/api${path}${buildQuery(params)}`, body);
+  if (res.status === UNAUTHORIZED) refuseSignIn();
+  if (!res.ok) throw await toApiError(res);
+  return res;
+}
+
+async function request<T>(method: string, path: string, options?: RequestOptions): Promise<T> {
+  const res = await send(method, path, options);
+  if (res.status === NO_CONTENT) return undefined as T;
+  return (await res.json().catch(() => null)) as T;
 }
 
 export const api = {
-  get: <T>(path: string, params?: Params) => request<T>("GET", path, undefined, params),
-  post: <T>(path: string, body?: unknown) => request<T>("POST", path, body ?? {}),
-  patch: <T>(path: string, body: unknown) => request<T>("PATCH", path, body),
+  get: <T>(path: string, params?: Params) => request<T>("GET", path, { params }),
+  post: <T>(path: string, body?: unknown) => request<T>("POST", path, { body: body ?? {} }),
+  patch: <T>(path: string, body: unknown) => request<T>("PATCH", path, { body }),
   del: <T = void>(path: string) => request<T>("DELETE", path),
+  file: async (path: string): Promise<Blob> => (await send("GET", path)).blob(),
   upload: <T>(path: string, file: File) => {
     const fd = new FormData();
     fd.append("file", file);
-    return request<T>("POST", path, fd);
+    return request<T>("POST", path, { body: fd });
   },
 };

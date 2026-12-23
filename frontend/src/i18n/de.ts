@@ -44,7 +44,7 @@ export const de: Translation = {
   },
   errors: {
     offline:
-      "Der AutoFlow-Server ist nicht erreichbar. Prüfen Sie, ob er läuft, und versuchen Sie es erneut.",
+      "AutoFlow ist nicht erreichbar. Prüfen Sie Ihre Internetverbindung und versuchen Sie es erneut.",
     serverAnswered: "Der Server antwortete mit {{status}}.",
     generic: "Etwas ist schiefgelaufen.",
     genericRetry: "Etwas ist schiefgelaufen. Bitte erneut versuchen.",
@@ -65,11 +65,35 @@ export const de: Translation = {
   },
   header: {
     addCar: "Auto hinzufügen",
-    searchPlaceholder: "FIN, Marke oder Modell suchen",
-    searchLabel: "Autos nach FIN, Marke oder Modell suchen",
-    noMatch: "Keine Autos zu „{{term}}“ gefunden.",
-    switchToLight: "Zum hellen Modus wechseln",
-    switchToDark: "Zum dunklen Modus wechseln",
+  },
+  signIn: {
+    title: "Anmelden",
+    email: "E-Mail",
+    password: "Passwort",
+    noAccount: "Noch kein Konto? Wenden Sie sich an die Person, die AutoFlow verwaltet.",
+    enterEmail: "Geben Sie Ihre E-Mail ein.",
+    enterPassword: "Geben Sie Ihr Passwort ein.",
+    wrongDetails: "E-Mail oder Passwort ist falsch. Prüfen Sie beides und versuchen Sie es erneut.",
+    unreachable:
+      "Die Anmeldung ist nicht erreichbar. Prüfen Sie Ihre Internetverbindung und versuchen Sie es erneut.",
+    signedOut: "Sie wurden abgemeldet. Melden Sie sich an, um fortzufahren.",
+  },
+  userMenu: {
+    label: "Ihr Konto",
+    theme: "Design",
+    light: "Hell",
+    dark: "Dunkel",
+    system: "System",
+    signOut: "Abmelden",
+  },
+  authorship: {
+    added: "Hinzugefügt von {{name}}, {{date}}",
+    changed: "Zuletzt geändert von {{name}}, {{date}}",
+  },
+  search: {
+    placeholder: "Autos, Sendungen, Personen suchen",
+    results: "Suchergebnisse",
+    noMatch: "Keine Treffer für „{{term}}“.",
   },
   stages: {
     sourcing: "Beschaffung",
@@ -462,6 +486,7 @@ export const de: Translation = {
     followUpOn: "Nachfassen am",
     searchPlaceholder: "Kunde oder Notiz",
     empty: "Keine passenden Interessenten.",
+    notFound: "Interessent {{id}} wurde nicht gefunden.",
     anyStatus: "Alle Status",
     overdueOnly: "Nur überfällige",
     anyCar: "Beliebig",
@@ -581,6 +606,7 @@ export const de: Translation = {
     lastBackup: "Letzte Sicherung:",
     never: "nie",
     today: "heute",
+    yesterday: "gestern",
     daysAgo_one: "vor {{count}} Tag",
     daysAgo_other: "vor {{count}} Tagen",
     backupText:

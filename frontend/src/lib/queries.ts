@@ -1,8 +1,27 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useToast } from "../components/Toast";
 import { translate } from "../i18n";
 import { api, ApiError } from "./api";
 import type { Board, Car, Customer, Dashboard, Page, Settings, Supplier } from "./types";
+
+const STALE_TIME_MS = 10_000;
+const RETRY_DELAY_MS = 1000;
+const MAX_RETRIES = 2;
+
+const isClientError = (error: unknown) =>
+  error instanceof ApiError && error.status >= 400 && error.status < 500;
+
+export const createQueryClient = (retryDelayMs = RETRY_DELAY_MS) =>
+  new QueryClient({
+    defaultOptions: {
+      queries: {
+        staleTime: STALE_TIME_MS,
+        refetchOnWindowFocus: true,
+        retry: (count, error) => !isClientError(error) && count < MAX_RETRIES,
+        retryDelay: (attempt) => retryDelayMs * 2 ** attempt,
+      },
+    },
+  });
 
 export const useBoard = () =>
   useQuery({ queryKey: ["board"], queryFn: () => api.get<Board>("/cars/board") });

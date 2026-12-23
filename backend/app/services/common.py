@@ -1,9 +1,9 @@
 """Helpers shared by the services: lookups, the car's facts for the rules, stage events and paging."""
 
 import re
-from datetime import datetime
+from collections.abc import Sequence
 
-from sqlalchemy import and_, func, select
+from sqlalchemy import Select, and_, func, select
 from sqlalchemy.engine import Connection
 
 from app import db
@@ -11,15 +11,25 @@ from app.errors import Invalid, NotFound
 from app.i18n import t
 from app.money import MoneyError, known_currency, rate_for, to_eur_cents
 from app.stages import CarFacts
+from app.stamp import Stamp
 
 VIN_RE = re.compile(r"^[A-HJ-NPR-Z0-9]{17}$")
 
 
-def get_row(conn: Connection, table, row_id: int, what: str) -> dict:
-    row = conn.execute(select(table).where(table.c.id == row_id)).mappings().first()
+def _found_row(conn: Connection, query: Select, row_id: int, what: str) -> dict:
+    row = conn.execute(query).mappings().first()
     if row is None:
         raise NotFound(t(f"{what} {{id}} was not found.", id=row_id))
     return dict(row)
+
+
+def get_row(conn: Connection, table, row_id: int, what: str) -> dict:
+    return _found_row(conn, select(table).where(table.c.id == row_id), row_id, what)
+
+
+def lock_row(conn: Connection, table, row_id: int, what: str) -> dict:
+    query = select(table).where(table.c.id == row_id).with_for_update()
+    return _found_row(conn, query, row_id, what)
 
 
 def normalize_vin(vin: str | None) -> str | None:
@@ -142,46 +152,72 @@ def car_facts(conn: Connection, car: dict) -> CarFacts:
     )
 
 
-def set_stage(
+def _event_values(
+    car_id: int,
+    from_stage: str | None,
+    to_stage: str | None,
+    kind: str,
+    stamp: Stamp,
+    note: str | None,
+    shipment_id: int | None = None,
+) -> dict:
+    return {
+        "car_id": car_id,
+        "from_stage": from_stage,
+        "to_stage": to_stage,
+        "kind": kind,
+        "note": note or None,
+        "shipment_id": shipment_id,
+        "at": stamp.now,
+        **stamp.added(),
+    }
+
+
+def set_stages(
     conn: Connection,
-    car: dict,
+    cars: Sequence[dict],
     to_stage: str,
-    now: datetime,
+    stamp: Stamp,
     kind: str = "move",
     note: str | None = None,
     shipment_id: int | None = None,
 ) -> None:
+    if not cars:
+        return
     conn.execute(
         db.cars.update()
-        .where(db.cars.c.id == car["id"])
-        .values(stage=to_stage, stage_entered_at=now, updated_at=now)
+        .where(db.cars.c.id.in_([car["id"] for car in cars]))
+        .values(stage=to_stage, stage_entered_at=stamp.now, **stamp.changed())
     )
-    add_event(conn, car["id"], car["stage"], to_stage, kind, now, note, shipment_id)
+    events = [
+        _event_values(car["id"], car["stage"], to_stage, kind, stamp, note, shipment_id)
+        for car in cars
+    ]
+    conn.execute(db.stage_events.insert().values(events))
+
+
+def set_stage(
+    conn: Connection,
+    car: dict,
+    to_stage: str,
+    stamp: Stamp,
+    kind: str = "move",
+    note: str | None = None,
+) -> None:
+    set_stages(conn, [car], to_stage, stamp, kind, note)
 
 
 def add_event(
     conn: Connection,
     car_id: int,
-    from_stage,
-    to_stage,
+    from_stage: str | None,
+    to_stage: str | None,
     kind: str,
-    now: datetime,
+    stamp: Stamp,
     note: str | None = None,
-    shipment_id: int | None = None,
 ) -> None:
-    conn.execute(
-        db.stage_events.insert().values(
-            car_id=car_id,
-            from_stage=from_stage,
-            to_stage=to_stage,
-            kind=kind,
-            note=note or None,
-            shipment_id=shipment_id,
-            at=now,
-            created_at=now,
-            updated_at=now,
-        )
-    )
+    values = _event_values(car_id, from_stage, to_stage, kind, stamp, note)
+    conn.execute(db.stage_events.insert().values(**values))
 
 
 def landed_costs_by_car(conn: Connection, car_ids: list[int] | None = None) -> dict[int, int]:

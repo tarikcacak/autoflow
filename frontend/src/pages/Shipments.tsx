@@ -6,6 +6,7 @@ import { StageBadge } from "../components/Badge";
 import { Dialog } from "../components/Dialog";
 import { Icon } from "../components/Icon";
 import { PageHeader } from "../components/Layout";
+import { RecordAuthors } from "../components/RecordAuthors";
 import { RecordForm, blankFrom, type FieldDef } from "../components/RecordForm";
 import { SimpleList } from "../components/SimpleList";
 import { Empty, ErrorBox, Loading } from "../components/States";
@@ -302,6 +303,7 @@ function ShipmentDetailsPanel({ shipment: s, onEdit }: { shipment: Shipment; onE
       <p className="text-[12px] text-muted mt-4">
         {s.open ? t("shipments.openNote") : t("shipments.arrivedNote")}
       </p>
+      <RecordAuthors record={s} className="mt-2" />
     </section>
   );
 }

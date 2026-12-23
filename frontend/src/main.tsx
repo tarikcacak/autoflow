@@ -11,6 +11,11 @@ import "./i18n";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
+import { startAuth } from "./lib/auth";
+import { followDeviceTheme } from "./lib/theme";
+
+followDeviceTheme();
+void startAuth();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

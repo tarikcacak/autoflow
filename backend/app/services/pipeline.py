@@ -1,7 +1,5 @@
 """Moving cars: one step forward or back, cancel a deal, drop and restore, and the timeline."""
 
-from datetime import datetime
-
 from sqlalchemy import select
 from sqlalchemy.engine import Connection
 
@@ -9,7 +7,16 @@ from app import db
 from app.errors import Invalid
 from app.i18n import stage_label, t
 from app.services.cars import get_car
-from app.services.common import add_event, car_facts, get_row, open_sale, set_stage, validate_vin
+from app.services.common import (
+    add_event,
+    car_facts,
+    get_row,
+    lock_row,
+    open_sale,
+    set_stage,
+    validate_vin,
+)
+from app.services.users import authorship, people_by_id
 from app.stages import (
     CAR_ADDED_NOTE,
     RESTORED_NOTE,
@@ -19,6 +26,7 @@ from app.stages import (
     check_move,
     check_restore,
 )
+from app.stamp import Stamp
 
 DEPOSIT_OUTCOMES = ("kept", "refunded")
 
@@ -28,13 +36,13 @@ def move_car(
     car_id: int,
     to_stage: str,
     note: str | None,
-    now: datetime,
+    stamp: Stamp,
     deposit_outcome: str | None = None,
 ) -> dict:
-    car = get_row(conn, db.cars, car_id, "Car")
+    car = lock_row(conn, db.cars, car_id, "Car")
     if car["stage"] == "reserved" and to_stage == "listed" and car["status"] == "active":
         # Moving a reserved car back to Listed is the same as cancelling the reservation.
-        return cancel_sale(conn, car_id, deposit_outcome, note, now)
+        return cancel_sale(conn, car_id, deposit_outcome, note, stamp)
     facts = car_facts(conn, car)
     direction = check_move(facts, to_stage)
     if direction == "back":
@@ -50,23 +58,23 @@ def move_car(
                     sale_price_rate=None,
                     sale_vat_cents=None,
                     sold_on=None,
-                    updated_at=now,
+                    **stamp.changed(),
                 )
             )
         elif car["stage"] == "delivered" and sale:
             conn.execute(
                 db.sales.update()
                 .where(db.sales.c.id == sale["id"])
-                .values(delivered_on=None, updated_at=now)
+                .values(delivered_on=None, **stamp.changed())
             )
-    set_stage(conn, car, to_stage, now, "move", note)
-    return get_car(conn, car_id, now)
+    set_stage(conn, car, to_stage, stamp, "move", note)
+    return get_car(conn, car_id, stamp.now)
 
 
 def cancel_sale(
-    conn: Connection, car_id: int, deposit_outcome: str | None, note: str | None, now: datetime
+    conn: Connection, car_id: int, deposit_outcome: str | None, note: str | None, stamp: Stamp
 ) -> dict:
-    car = get_row(conn, db.cars, car_id, "Car")
+    car = lock_row(conn, db.cars, car_id, "Car")
     check_cancel(car_facts(conn, car))
     if deposit_outcome not in DEPOSIT_OUTCOMES:
         raise Invalid(
@@ -81,34 +89,34 @@ def cancel_sale(
             .where(db.sales.c.id == sale["id"])
             .values(
                 status="cancelled",
-                cancelled_on=now.date(),
+                cancelled_on=stamp.now.date(),
                 deposit_outcome=deposit_outcome,
-                updated_at=now,
+                **stamp.changed(),
             )
         )
     text = f"{what} cancelled, deposit {deposit_outcome}."
     if note and note.strip():
         text += f" {note.strip()}"
-    set_stage(conn, car, "listed", now, "cancel", text)
-    return get_car(conn, car_id, now)
+    set_stage(conn, car, "listed", stamp, "cancel", text)
+    return get_car(conn, car_id, stamp.now)
 
 
-def drop_car(conn: Connection, car_id: int, reason: str | None, now: datetime) -> dict:
-    car = get_row(conn, db.cars, car_id, "Car")
+def drop_car(conn: Connection, car_id: int, reason: str | None, stamp: Stamp) -> dict:
+    car = lock_row(conn, db.cars, car_id, "Car")
     check_drop(car_facts(conn, car))
     if not reason or not reason.strip():
         raise Invalid(t("Give a reason for dropping the car."), {"reason": t("Enter a reason.")})
     conn.execute(
         db.cars.update()
         .where(db.cars.c.id == car_id)
-        .values(status="dropped", dropped_reason=reason.strip(), updated_at=now)
+        .values(status="dropped", dropped_reason=reason.strip(), **stamp.changed())
     )
-    add_event(conn, car_id, "sourcing", None, "drop", now, reason.strip())
-    return get_car(conn, car_id, now)
+    add_event(conn, car_id, "sourcing", None, "drop", stamp, reason.strip())
+    return get_car(conn, car_id, stamp.now)
 
 
-def restore_car(conn: Connection, car_id: int, now: datetime) -> dict:
-    car = get_row(conn, db.cars, car_id, "Car")
+def restore_car(conn: Connection, car_id: int, stamp: Stamp) -> dict:
+    car = lock_row(conn, db.cars, car_id, "Car")
     check_restore(car_facts(conn, car))
     if car["vin"]:
         try:
@@ -125,12 +133,12 @@ def restore_car(conn: Connection, car_id: int, now: datetime) -> dict:
             status="active",
             dropped_reason=None,
             stage="sourcing",
-            stage_entered_at=now,
-            updated_at=now,
+            stage_entered_at=stamp.now,
+            **stamp.changed(),
         )
     )
-    add_event(conn, car_id, None, "sourcing", "restore", now, RESTORED_NOTE)
-    return get_car(conn, car_id, now)
+    add_event(conn, car_id, None, "sourcing", "restore", stamp, RESTORED_NOTE)
+    return get_car(conn, car_id, stamp.now)
 
 
 APP_NOTES = (CAR_ADDED_NOTE, RESTORED_NOTE)
@@ -153,6 +161,7 @@ def timeline(conn: Connection, car_id: int) -> list[dict]:
     refs = {
         r.id: r.reference for r in conn.execute(select(db.shipments.c.id, db.shipments.c.reference))
     }
+    people = people_by_id(conn)
     rows = conn.execute(
         select(db.stage_events)
         .where(db.stage_events.c.car_id == car_id)
@@ -171,6 +180,7 @@ def timeline(conn: Connection, car_id: int) -> list[dict]:
             "shipment": {"id": r["shipment_id"], "reference": refs.get(r["shipment_id"])}
             if r["shipment_id"]
             else None,
+            **authorship(r, people),
         }
         for r in rows
     ]

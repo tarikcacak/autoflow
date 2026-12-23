@@ -44,7 +44,7 @@ export const es: Translation = {
   },
   errors: {
     offline:
-      "No se puede conectar con el servidor de AutoFlow. Compruebe que está en marcha y vuelva a intentarlo.",
+      "No se puede conectar con AutoFlow. Compruebe su conexión a internet e inténtelo de nuevo.",
     serverAnswered: "El servidor respondió {{status}}.",
     generic: "Algo ha salido mal.",
     genericRetry: "Algo ha salido mal. Vuelva a intentarlo.",
@@ -65,11 +65,35 @@ export const es: Translation = {
   },
   header: {
     addCar: "Añadir coche",
-    searchPlaceholder: "Buscar VIN, marca o modelo",
-    searchLabel: "Buscar coches por VIN, marca o modelo",
-    noMatch: "Ningún coche coincide con «{{term}}».",
-    switchToLight: "Cambiar al modo claro",
-    switchToDark: "Cambiar al modo oscuro",
+  },
+  signIn: {
+    title: "Iniciar sesión",
+    email: "Correo",
+    password: "Contraseña",
+    noAccount: "¿Aún no tiene cuenta? Pídasela a la persona que administra AutoFlow.",
+    enterEmail: "Introduzca su correo.",
+    enterPassword: "Introduzca su contraseña.",
+    wrongDetails: "El correo o la contraseña no son correctos. Revíselos e inténtelo de nuevo.",
+    unreachable:
+      "No se puede conectar para iniciar sesión. Compruebe su conexión a internet e inténtelo de nuevo.",
+    signedOut: "Se ha cerrado su sesión. Inicie sesión para continuar.",
+  },
+  userMenu: {
+    label: "Su cuenta",
+    theme: "Tema",
+    light: "Claro",
+    dark: "Oscuro",
+    system: "Sistema",
+    signOut: "Cerrar sesión",
+  },
+  authorship: {
+    added: "Añadido por {{name}}, {{date}}",
+    changed: "Última modificación: {{name}}, {{date}}",
+  },
+  search: {
+    placeholder: "Buscar coches, envíos, personas",
+    results: "Resultados de la búsqueda",
+    noMatch: "Ningún resultado para «{{term}}».",
   },
   stages: {
     sourcing: "Búsqueda",
@@ -457,6 +481,7 @@ export const es: Translation = {
     followUpOn: "Seguimiento el",
     searchPlaceholder: "Cliente o nota",
     empty: "Ningún interesado coincide.",
+    notFound: "No se encontró el interesado {{id}}.",
     anyStatus: "Cualquier estado",
     overdueOnly: "Solo vencidos",
     anyCar: "Cualquiera",
@@ -576,6 +601,7 @@ export const es: Translation = {
     lastBackup: "Última copia:",
     never: "nunca",
     today: "hoy",
+    yesterday: "ayer",
     daysAgo_one: "hace {{count}} día",
     daysAgo_other: "hace {{count}} días",
     backupText:

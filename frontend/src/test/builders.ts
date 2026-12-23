@@ -1,5 +1,6 @@
 import type {
   Actions,
+  Authorship,
   Board,
   BoardStage,
   Card,
@@ -12,6 +13,7 @@ import type {
   Lead,
   Money,
   Page,
+  Person,
   Sale,
   Settings,
   Shipment,
@@ -22,6 +24,24 @@ import type {
 export const eur = (cents: number): Money => ({ cents, currency: "EUR" });
 
 export const page = <T>(items: T[]): Page<T> => ({ items, total: items.length });
+
+const RECORD_AUTHOR: Person = { id: 1, name: "Ana Kovač" };
+const RECORDED_AT = "2026-12-20T10:00:00";
+
+export const buildAuthorship = (over: Partial<Authorship> = {}): Authorship => ({
+  created_by: RECORD_AUTHOR,
+  updated_by: RECORD_AUTHOR,
+  created_at: RECORDED_AT,
+  updated_at: RECORDED_AT,
+  ...over,
+});
+
+export const CHANGED_BY_MARKO: Partial<Authorship> = {
+  updated_by: { id: 2, name: "Marko Ilić" },
+  updated_at: "2026-12-21T09:00:00",
+};
+export const CHANGED_BY_MARKO_LINE =
+  "Added by Ana Kovač, 20 Dec 2026 · Last changed by Marko Ilić, 21 Dec 2026";
 
 export const buildActions = (over: Partial<Actions> = {}): Actions => ({
   next: "paid",
@@ -102,6 +122,7 @@ export const buildBoard = (cards: Card[] = [buildCard()]): Board => ({
 });
 
 export const buildCar = (over: Partial<Car> = {}): Car => ({
+  ...buildAuthorship(),
   id: 1,
   vin: "WBA12345678123456",
   make: "BMW",
@@ -134,6 +155,7 @@ export const buildCar = (over: Partial<Car> = {}): Car => ({
 });
 
 export const buildTimelineEvent = (over: Partial<TimelineEvent> = {}): TimelineEvent => ({
+  ...buildAuthorship(),
   id: 1,
   at: "2026-12-20T10:00:00Z",
   kind: "move",
@@ -147,6 +169,7 @@ export const buildTimelineEvent = (over: Partial<TimelineEvent> = {}): TimelineE
 });
 
 export const buildCost = (over: Partial<Cost> = {}): Cost => ({
+  ...buildAuthorship(),
   id: 1,
   car_id: 1,
   category: "purchase",
@@ -173,6 +196,7 @@ export const buildFinancials = (over: Partial<Financials> = {}): Financials => (
 });
 
 export const buildSale = (over: Partial<Sale> = {}): Sale => ({
+  ...buildAuthorship(),
   id: 1,
   car_id: 1,
   customer: { id: 1, name: "Amra Hodzic" },
@@ -191,18 +215,19 @@ export const buildSale = (over: Partial<Sale> = {}): Sale => ({
 });
 
 export const buildDoc = (over: Partial<Doc> = {}): Doc => ({
+  ...buildAuthorship(),
   id: 1,
   car_id: 1,
   kind: "document",
   original_name: "invoice.pdf",
   content_type: "application/pdf",
   size_bytes: 2048,
-  created_at: "2026-12-20T10:00:00Z",
   url: "/api/documents/1/file",
   ...over,
 });
 
 export const buildLead = (over: Partial<Lead> = {}): Lead => ({
+  ...buildAuthorship(),
   id: 1,
   customer: { id: 1, name: "Amra Hodzic" },
   car: { id: 1, label: "2019 BMW 320d" },
@@ -215,6 +240,7 @@ export const buildLead = (over: Partial<Lead> = {}): Lead => ({
 });
 
 export const buildCustomer = (over: Partial<Customer> = {}): Customer => ({
+  ...buildAuthorship(),
   id: 1,
   name: "Amra Hodzic",
   phone: "+387 61 000 000",
@@ -225,6 +251,7 @@ export const buildCustomer = (over: Partial<Customer> = {}): Customer => ({
 });
 
 export const buildSupplier = (over: Partial<Supplier> = {}): Supplier => ({
+  ...buildAuthorship(),
   id: 1,
   name: "Auto Haus",
   kind: "dealer",
@@ -238,6 +265,7 @@ export const buildSupplier = (over: Partial<Supplier> = {}): Supplier => ({
 });
 
 export const buildShipment = (over: Partial<Shipment> = {}): Shipment => ({
+  ...buildAuthorship(),
   id: 1,
   reference: "SH-001",
   mode: "truck",

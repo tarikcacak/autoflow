@@ -1,7 +1,13 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { Car } from "../lib/types";
-import { buildCar } from "../test/builders";
+import {
+  CHANGED_BY_MARKO,
+  CHANGED_BY_MARKO_LINE,
+  buildCar,
+  buildSupplier,
+  page,
+} from "../test/builders";
 import {
   buildCarAt,
   CAR_DETAIL_PATH,
@@ -198,6 +204,30 @@ describe("CarDetail overview", () => {
     expect(screen.getByRole("link", { name: /SH-004/ })).toHaveAttribute("href", "/shipments/4");
     expect(screen.getByText("€18,000.00")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
+  });
+
+  it("shows the saved supplier before and after a slow supplier list arrives", async () => {
+    let sendSuppliers = () => {};
+    const suppliers = new Promise((resolve) => {
+      sendSuppliers = () => resolve(page([buildSupplier()]));
+    });
+    const { user, mock } = setup(buildCar(), {
+      "GET /suppliers": () => suppliers,
+      [`PATCH ${CAR_URL}`]: buildCar(),
+    });
+    expect(await screen.findByLabelText("Supplier")).toHaveDisplayValue("Auto Haus");
+    sendSuppliers();
+    await waitFor(() => expect(mock.callsTo("GET", "/suppliers")).toHaveLength(1));
+    expect(screen.getByLabelText("Supplier")).toHaveDisplayValue("Auto Haus");
+    await user.type(screen.getByLabelText("Color"), "ish");
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+    await waitFor(() => expect(mock.callsTo("PATCH", CAR_URL)).toHaveLength(1));
+    expect(mock.callsTo("PATCH", CAR_URL)[0].body).toMatchObject({ supplier_id: 1 });
+  });
+
+  it("shows who added and last changed the car", async () => {
+    setup(buildCar(CHANGED_BY_MARKO));
+    expect(await screen.findByText(CHANGED_BY_MARKO_LINE)).toBeInTheDocument();
   });
 
   it("saves the edited details", async () => {

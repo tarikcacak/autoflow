@@ -1,16 +1,72 @@
 """Test fixtures. Every test gets its own temporary data folder, so tests never touch data/."""
 
+import os
 import shutil
+import socket
 from datetime import datetime
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from sqlalchemy.engine import Engine, make_url
+from sqlalchemy.schema import DropSchema
 
 from app import config, migrate
-from app.db import make_engine
+from app.auth import Identity, InvalidToken, TokenChecker
+from app.clock import Clock as ClockFunction
+from app.config import Settings
+from app.db import SCHEMA, make_engine, make_postgres_engine
 from app.main import create_app
+from app.storage import FileStore, LocalFileStore
 
 NOW = datetime(2026, 12, 21, 10, 0, 0)
+TEST_POSTGRES = "AUTOFLOW_TEST_POSTGRES"
+BASE_URL = "http://127.0.0.1:8000"
+MADE_UP_SETTINGS = Settings(
+    database_url="postgresql+psycopg://autoflow@database.example/postgres",
+    supabase_url="https://project.example",
+    supabase_publishable_key="made-up-publishable-key",
+    supabase_secret_key="made-up-secret-key",
+)
+ANA = Identity(auth_id="person-ana", email="ana.kovac@autoflow.example", name="Ana Kovač")
+MARKO = Identity(auth_id="person-marko", email="marko.ilic@autoflow.example", name="Marko Ilić")
+PEOPLE_BY_TOKEN = {f"token-of-{person.auth_id}": person for person in (ANA, MARKO)}
+
+
+class NetworkBlocked(Exception):
+    pass
+
+
+def check_made_up_token(token: str) -> Identity:
+    if token not in PEOPLE_BY_TOKEN:
+        raise InvalidToken
+    return PEOPLE_BY_TOKEN[token]
+
+
+def authorization(person: Identity) -> dict[str, str]:
+    return {"Authorization": f"Bearer token-of-{person.auth_id}"}
+
+
+def make_app(
+    engine: Engine,
+    clock: ClockFunction = lambda: NOW,
+    settings: Settings = MADE_UP_SETTINGS,
+    file_store: FileStore | None = None,
+    seed_if_new: bool = False,
+    token_checker: TokenChecker | None = check_made_up_token,
+) -> FastAPI:
+    return create_app(
+        settings=settings,
+        engine=engine,
+        file_store=file_store or LocalFileStore(config.uploads_dir()),
+        token_checker=token_checker,
+        clock=clock,
+        seed_if_new=seed_if_new,
+    )
+
+
+def client_for(app: FastAPI, person: Identity = ANA) -> TestClient:
+    return TestClient(app, base_url=BASE_URL, headers=authorization(person))
 
 
 class Clock:
@@ -21,6 +77,34 @@ class Clock:
 
     def __call__(self) -> datetime:
         return self.now
+
+
+@pytest.fixture(autouse=True)
+def _never_leave_this_machine(monkeypatch):
+    real_connect, real_lookup = socket.socket.connect, socket.getaddrinfo
+
+    def refuse_other_machines(host) -> None:
+        if host not in config.LOCAL_HOST_NAMES:
+            raise NetworkBlocked(f"A test tried to reach {host}.")
+
+    def connect(self, address):
+        if self.family in (socket.AF_INET, socket.AF_INET6):
+            refuse_other_machines(address[0])
+        return real_connect(self, address)
+
+    def lookup(host, *args, **kwargs):
+        refuse_other_machines(host)
+        return real_lookup(host, *args, **kwargs)
+
+    monkeypatch.setattr(socket.socket, "connect", connect)
+    monkeypatch.setattr(socket, "getaddrinfo", lookup)
+
+
+@pytest.fixture(autouse=True)
+def _never_use_real_settings(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "ENV_FILE", tmp_path / "no-settings")
+    for name in (*config.REQUIRED_SETTINGS, *config.OPTIONAL_SETTINGS):
+        monkeypatch.delenv(name, raising=False)
 
 
 @pytest.fixture(autouse=True)
@@ -52,20 +136,45 @@ def clock():
     return Clock(NOW)
 
 
+def _emptied_postgres(url: str) -> Engine:
+    if make_url(url).host not in config.LOCAL_HOST_NAMES:
+        raise NetworkBlocked(f"{TEST_POSTGRES} must be a throwaway database on this machine.")
+    engine = make_postgres_engine(url)
+    with engine.begin() as conn:
+        conn.execute(DropSchema(SCHEMA, cascade=True, if_exists=True))
+    migrate.upgrade(engine)
+    return engine
+
+
 @pytest.fixture
-def app(data_dir, clock):
-    return create_app(data_dir=data_dir, clock=clock, seed_if_new=False)
+def engine(data_dir):
+    postgres = os.environ.get(TEST_POSTGRES)
+    engine = _emptied_postgres(postgres) if postgres else make_engine(config.db_path(data_dir))
+    yield engine
+    engine.dispose()
+
+
+@pytest.fixture
+def app(engine, clock):
+    return make_app(engine, clock)
 
 
 @pytest.fixture
 def client(app):
-    with TestClient(app, base_url="http://127.0.0.1:8000") as c:
-        yield c
+    with client_for(app) as signed_in:
+        yield signed_in
 
 
 @pytest.fixture
-def engine(app):
-    return app.state.engine
+def marko(app):
+    with client_for(app, MARKO) as signed_in:
+        yield signed_in
+
+
+@pytest.fixture
+def signed_out(app):
+    with TestClient(app, base_url=BASE_URL) as visitor:
+        yield visitor
 
 
 class Api:

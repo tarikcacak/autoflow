@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { Shipment } from "../lib/types";
-import { buildShipment, page } from "../test/builders";
+import { CHANGED_BY_MARKO, CHANGED_BY_MARKO_LINE, buildShipment, page } from "../test/builders";
 import { buildCandidate, buildShipmentCar } from "../test/builders-records";
 import { apiError, mockApi, reply } from "../test/mock-api";
 import { renderWithApp } from "../test/render";
@@ -129,6 +129,11 @@ describe("Shipment detail", () => {
       screen.getByText("While the shipment has not arrived, its cars move only with it."),
     ).toBeInTheDocument();
     expect(screen.getByText("No cars in this shipment yet.")).toBeInTheDocument();
+  });
+
+  it("shows who added and last changed the shipment", async () => {
+    renderDetail(CHANGED_BY_MARKO);
+    expect(await screen.findByText(CHANGED_BY_MARKO_LINE)).toBeInTheDocument();
   });
 
   it("shows placeholders for an unknown route and missing details", async () => {

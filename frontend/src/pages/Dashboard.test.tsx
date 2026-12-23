@@ -1,5 +1,5 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Dashboard as DashboardData } from "../lib/types";
 import { buildCard, buildDashboard, buildLead, eur } from "../test/builders";
 import { buildDashboardBoard, buildStuckCard } from "../test/builders-board";
@@ -61,6 +61,24 @@ describe("greeting", () => {
     expect(greeting(MORNING)).toBe("Good morning");
     expect(greeting(AFTERNOON)).toBe("Good afternoon");
     expect(greeting(EVENING)).toBe("Good evening");
+  });
+});
+
+describe("the date in the header", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+  });
+
+  it.each([
+    ["America/New_York", "2026-12-22T23:30:00Z", 22, "Wednesday, 23 December 2026"],
+    ["Asia/Tokyo", "2026-12-22T16:00:00Z", 23, "Tuesday, 22 December 2026"],
+  ])("is the company's date on a device in %s", async (timezone, now, deviceDay, date) => {
+    vi.stubEnv("TZ", timezone);
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(now) });
+    expect(new Date().getDate()).toBe(deviceDay);
+    renderDashboard();
+    expect(await screen.findByText(new RegExp(`^${date}`))).toBeInTheDocument();
   });
 });
 
