@@ -1,6 +1,6 @@
 """Where uploaded files are kept: a private Supabase Storage bucket, or a local folder in the tests."""
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from itertools import batched
 from pathlib import Path
 from typing import Protocol
@@ -14,6 +14,7 @@ OBJECT_API = "/storage/v1/object"
 API_KEY_HEADER = "apikey"
 TIMEOUT_SECONDS = 30.0
 MAX_FILES_PER_DELETE = 1000
+CHUNK_BYTES = 64 * 1024
 MISSING_FILE_ERROR = "not_found"
 MISSING_FILE_CODE = "NoSuchKey"
 
@@ -32,6 +33,8 @@ class FileStore(Protocol):
 
     def read(self, path: str) -> bytes: ...
 
+    def stream(self, path: str) -> Iterator[bytes]: ...
+
     def delete(self, paths: Iterable[str]) -> None: ...
 
 
@@ -49,14 +52,32 @@ class LocalFileStore:
         target.write_bytes(content)
 
     def read(self, path: str) -> bytes:
+        return b"".join(self.stream(path))
+
+    def stream(self, path: str) -> Iterator[bytes]:
         target = self.folder / path
         if not target.is_file():
             raise FileMissing(path)
-        return target.read_bytes()
+        return _file_chunks(target)
 
     def delete(self, paths: Iterable[str]) -> None:
         for path in paths:
             (self.folder / path).unlink(missing_ok=True)
+
+
+def _file_chunks(target: Path) -> Iterator[bytes]:
+    with target.open("rb") as file:
+        while chunk := file.read(CHUNK_BYTES):
+            yield chunk
+
+
+def _response_chunks(response: httpx2.Response) -> Iterator[bytes]:
+    try:
+        yield from response.iter_bytes(CHUNK_BYTES)
+    except httpx2.HTTPError:
+        raise FileStoreError("The file storage stopped sending a file.") from None
+    finally:
+        response.close()
 
 
 def _api_key_headers(secret_key: str) -> dict[str, str]:
@@ -91,11 +112,27 @@ class SupabaseFileStore:
         self._check(self._send("POST", f"/{BUCKET}/{path}", content=content, headers=headers))
 
     def read(self, path: str) -> bytes:
-        response = self._send("GET", f"/{BUCKET}/{path}")
-        if not response.is_success and _is_missing_file(response):
+        return b"".join(self.stream(path))
+
+    def stream(self, path: str) -> Iterator[bytes]:
+        response = self._send("GET", f"/{BUCKET}/{path}", stream=True)
+        if not response.is_success:
+            self._refuse_download(response, path)
+        return _response_chunks(response)
+
+    def _refuse_download(self, response: httpx2.Response, path: str) -> None:
+        self._load(response)
+        if _is_missing_file(response):
             raise FileMissing(path)
         self._check(response)
-        return response.content
+
+    def _load(self, response: httpx2.Response) -> None:
+        try:
+            response.read()
+        except httpx2.HTTPError:
+            raise FileStoreError("The file storage can't be reached.") from None
+        finally:
+            response.close()
 
     def delete(self, paths: Iterable[str]) -> None:
         for batch in batched(paths, MAX_FILES_PER_DELETE):
@@ -107,9 +144,12 @@ class SupabaseFileStore:
             raise FileStoreError("The file storage can't be reached.")
         return response
 
-    def _answer(self, method: str, address: str, **request) -> httpx2.Response | None:
+    def _answer(
+        self, method: str, address: str, stream: bool = False, **request
+    ) -> httpx2.Response | None:
         try:
-            return self._client.request(method, address, **request)
+            built = self._client.build_request(method, address, **request)
+            return self._client.send(built, stream=stream)
         except httpx2.HTTPError:
             return None
 

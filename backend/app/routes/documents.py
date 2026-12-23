@@ -1,12 +1,16 @@
 from typing import Annotated
 from urllib.parse import quote
 
-from fastapi import APIRouter, File, Response, UploadFile
+from fastapi import APIRouter, Depends, File, Request, UploadFile
+from fastapi.responses import StreamingResponse
+from sqlalchemy.engine import Engine
+from starlette.concurrency import run_in_threadpool
 
 from app import files
 from app.errors import NotFound
 from app.i18n import t
 from app.routes.deps import Conn, CurrentStamp, Files, Store
+from app.schemas import WholeNumber
 from app.storage import FileMissing
 
 router = APIRouter(tags=["documents"])
@@ -22,13 +26,13 @@ def _content_disposition(document: dict) -> str:
 
 
 @router.get("/cars/{car_id}/documents")
-def list_documents(car_id: int, conn: Conn):
+def list_documents(car_id: WholeNumber, conn: Conn):
     return files.list_documents(conn, car_id)
 
 
 @router.post("/cars/{car_id}/documents", status_code=201)
 def upload(
-    car_id: int,
+    car_id: WholeNumber,
     conn: Conn,
     stamp: CurrentStamp,
     store: Store,
@@ -39,14 +43,27 @@ def upload(
     return files.save_upload(conn, store, car_id, sent, stamp, ops.on_rollback)
 
 
+def _find_in_own_transaction(engine: Engine, doc_id: WholeNumber) -> tuple[str, dict]:
+    with engine.begin() as conn:
+        return files.find_document(conn, doc_id)
+
+
+async def _document_file(doc_id: WholeNumber, request: Request) -> tuple[str, dict]:
+    async with request.app.state.database_slots:
+        return await run_in_threadpool(_find_in_own_transaction, request.app.state.engine, doc_id)
+
+
+DocumentFile = Annotated[tuple[str, dict], Depends(_document_file)]
+
+
 @router.get("/documents/{doc_id}/file")
-def get_file(doc_id: int, conn: Conn, store: Store):
-    path, document = files.find_document(conn, doc_id)
+def get_file(found: DocumentFile, store: Store):
+    path, document = found
     try:
-        content = store.read(path)
+        content = store.stream(path)
     except FileMissing:
         raise NotFound(t("The file is missing from the file storage.")) from None
-    return Response(
+    return StreamingResponse(
         content,
         media_type=document["content_type"],
         headers={"Content-Disposition": _content_disposition(document)},
@@ -54,5 +71,5 @@ def get_file(doc_id: int, conn: Conn, store: Store):
 
 
 @router.delete("/documents/{doc_id}", status_code=204)
-def delete(doc_id: int, conn: Conn, store: Store, ops: Files):
+def delete(doc_id: WholeNumber, conn: Conn, store: Store, ops: Files):
     files.delete_document(conn, store, doc_id, ops.after_commit)

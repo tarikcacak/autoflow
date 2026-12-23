@@ -1,6 +1,6 @@
 """Shared route dependencies: one transaction per request, the clock and paging."""
 
-from collections.abc import Callable, Iterator
+from collections.abc import AsyncIterator, Callable, Iterator
 from datetime import datetime
 from typing import Annotated
 
@@ -8,6 +8,7 @@ from fastapi import Depends, Query, Request
 from sqlalchemy.engine import Connection
 
 from app.auth import Identity
+from app.schemas import MAX_WHOLE_NUMBER
 from app.services import users
 from app.stamp import Stamp
 from app.storage import FileStore
@@ -33,7 +34,15 @@ def _run(steps: list[Callable[[], None]]) -> None:
             pass  # a file that can't be removed must not fail a request whose data is already safe
 
 
-def get_conn(request: Request) -> Iterator[Connection]:
+async def hold_database_slot(request: Request) -> AsyncIterator[None]:
+    async with request.app.state.database_slots:
+        yield
+
+
+DatabaseSlot = Annotated[None, Depends(hold_database_slot, scope="function")]
+
+
+def get_conn(request: Request, _slot: DatabaseSlot) -> Iterator[Connection]:
     # Every request runs in one transaction, so writes that change several rows are all-or-nothing.
     # Conn below uses scope="function": the commit happens before the response is sent, so a client's
     # next request always sees this one's changes.
@@ -78,6 +87,6 @@ def get_file_ops(request: Request, _conn: Conn) -> FileOps:
 
 
 Files = Annotated[FileOps, Depends(get_file_ops)]
-PageNo = Annotated[int, Query(alias="page", ge=1)]
+PageNo = Annotated[int, Query(alias="page", ge=1, le=MAX_WHOLE_NUMBER)]
 PageSize = Annotated[int, Query(ge=1, le=500)]
 Order = Annotated[str, Query(pattern="^(asc|desc)$")]

@@ -1,7 +1,7 @@
 from fastapi import APIRouter
 
 from app.routes.deps import Conn, CurrentStamp, Now, Order, PageNo, PageSize
-from app.schemas import CustomerIn
+from app.schemas import CustomerIn, WholeNumber
 from app.services import people
 
 router = APIRouter(tags=["customers"])
@@ -25,15 +25,15 @@ def create(body: CustomerIn, conn: Conn, stamp: CurrentStamp):
 
 
 @router.get("/customers/{customer_id}")
-def get(customer_id: int, conn: Conn, now: Now):
+def get(customer_id: WholeNumber, conn: Conn, now: Now):
     return people.get_customer(conn, customer_id, now)
 
 
 @router.patch("/customers/{customer_id}")
-def update(customer_id: int, body: CustomerIn, conn: Conn, stamp: CurrentStamp):
+def update(customer_id: WholeNumber, body: CustomerIn, conn: Conn, stamp: CurrentStamp):
     return people.update_customer(conn, customer_id, body.data(), stamp)
 
 
 @router.delete("/customers/{customer_id}", status_code=204)
-def delete(customer_id: int, conn: Conn):
+def delete(customer_id: WholeNumber, conn: Conn):
     people.delete_customer(conn, customer_id)

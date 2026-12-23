@@ -241,3 +241,16 @@ def test_a_file_is_served_with_its_stored_type_and_not_one_from_its_name(supabas
     address = f"/api/cars/{car['id']}/documents"
     document = supabase_api.ok(supabase_api.c.post(address, files=upload), 201)
     assert supabase_api.c.get(document["url"]).headers["Content-Type"] == "image/png"
+
+
+class BrokenStream(httpx2.SyncByteStream):
+    def __iter__(self):
+        yield CONTENT
+        raise httpx2.ReadError("connection lost")
+
+
+@pytest.mark.parametrize("status", [200, 500])
+def test_a_download_that_breaks_off_is_reported(supabase_store, bucket, status):
+    bucket.failure = httpx2.Response(status, stream=BrokenStream())
+    with pytest.raises(FileStoreError):
+        supabase_store.read(PATH)

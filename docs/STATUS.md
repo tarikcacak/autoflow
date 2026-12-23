@@ -211,3 +211,9 @@ These need the real services, so they are left to the project's owner, and `npm 
 
 - Spec concern 6: the accountant should check one sample month of profit before "profit trusted" counts as met. VAT amounts are typed in, and the app does not calculate VAT.
 - Automatic off-site backup is not part of the MVP.
+
+## Fixed after the code review
+
+- Many requests at once, such as a car page with 50 or more photos, could lock up the backend. Requests now wait for a database connection without holding a worker thread, and downloads are streamed with no connection held.
+- The app refuses to start on the transaction pooler address.
+- Very large numbers in an address are validation errors instead of server errors.

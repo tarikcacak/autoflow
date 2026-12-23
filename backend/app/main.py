@@ -4,6 +4,7 @@ import sys
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from anyio import Semaphore
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
@@ -22,7 +23,7 @@ from app.auth import (
 )
 from app.clock import Clock, company_now
 from app.config import Settings, SettingsError, load_settings
-from app.db import make_postgres_engine
+from app.db import MAX_CONNECTIONS, make_postgres_engine
 from app.errors import Invalid, NotFound
 from app.i18n import DEFAULT_LANGUAGE, LanguageMiddleware, current_language, t
 from app.routes import (
@@ -226,6 +227,7 @@ def _add_frontend(app: FastAPI) -> None:
 
 def _add_state(app: FastAPI, engine: Engine, file_store: FileStore, clock: Clock) -> None:
     app.state.engine = engine
+    app.state.database_slots = Semaphore(MAX_CONNECTIONS)
     app.state.file_store = file_store
     app.state.clock = clock
 

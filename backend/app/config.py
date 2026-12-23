@@ -7,6 +7,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from dotenv import dotenv_values
+from sqlalchemy.engine import make_url
 
 ROOT = Path(__file__).resolve().parents[2]
 ENV_FILE = ROOT / ".env"
@@ -36,6 +37,7 @@ OPTIONAL_SETTINGS = (ALLOWED_HOSTS, LOCAL_PORT, RENDER, RENDER_PORT, RENDER_HOST
 POSTGRES_SCHEMES = ("postgresql", "postgres")
 POSTGRES_DRIVER_SCHEME = "postgresql+psycopg"
 SUPABASE_SCHEME = "https"
+TRANSACTION_POOLER_PORT = 6543
 
 Environment = Mapping[str, str | None]
 
@@ -67,7 +69,16 @@ def _database_url(env: Environment) -> str:
     scheme, _, address = _value(env, DATABASE_URL).partition("://")
     if scheme not in POSTGRES_SCHEMES or not address:
         raise SettingsError(f"{DATABASE_URL} must be a Postgres address (postgresql://…).")
-    return f"{POSTGRES_DRIVER_SCHEME}://{address}"
+    return _on_a_lasting_session(f"{POSTGRES_DRIVER_SCHEME}://{address}")
+
+
+def _on_a_lasting_session(url: str) -> str:
+    if make_url(url).port == TRANSACTION_POOLER_PORT:
+        raise SettingsError(
+            f"{DATABASE_URL} must be the session pooler address, "
+            f"not the transaction pooler on port {TRANSACTION_POOLER_PORT}."
+        )
+    return url
 
 
 def _supabase_url(env: Environment) -> str:
