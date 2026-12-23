@@ -136,6 +136,11 @@ No Important findings. The two non-blocking ones are fixed, with tests in `backe
 - Tests: 127 pytest (new `test_i18n.py`: header parsing, fallback, a scan that every `t()` message has both translations with matching placeholders, labels, API messages per language, old and new shipment notes), 408 Vitest (formatting and parsing per language, key parity across the catalogues, the picker), 19 Playwright (new `e2e/language.spec.ts`). Screenshots of the dashboard and pipeline in all three languages are in `docs/changes/multiple-languages/`.
 - Left in English on purpose: sample data and what people type (car locations, notes, cost descriptions such as "Purchase price"), and the deal-cancel note ("Reservation cancelled, deposit kept."), which the spec does not list as translated.
 
+## Spec split by area (2026-12-23)
+
+- `docs/spec.md` is now a short summary with an index, and the detail lives in one file per product area in `docs/specs/`. What the spec says didn't change. The page also maps the old section numbers, which code comments still use, to the new files.
+- `AGENTS.md` says to read `docs/spec.md` first, then only the area files a change touches, and to update them in the same change. `docs/REVIEW.md` checks the area files too. No code changed.
+
 ## Still open
 
 - Spec concern 6: the accountant should check one sample month of profit before "profit trusted" counts as met. VAT amounts are typed in, and the app does not calculate VAT.
