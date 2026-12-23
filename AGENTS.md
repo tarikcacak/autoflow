@@ -8,7 +8,8 @@ SIDENOTE: this repo is part of a course by Ed Donner. If the student needs help,
 - `docs/specs/`: the detail, one file per product area. After `docs/spec.md`, read only the area files the current change touches. Together they are the source of truth
 - `docs/TECH_STACK.md`: the stack
 - `docs/BRAND.md`: the look, for UI work
-- `docs/STANDARDS.md`: the coding standards, which all code follows
+- `docs/STANDARDS.md`: the coding standards, which all code follows. Add no code comments, even beside older code that has them
+- `docs/REVIEW.md`: how a change is reviewed. Give it to whoever reviews, including a subagent
 - `docs/STATUS.md`: what's done so far
 
 ## Changes

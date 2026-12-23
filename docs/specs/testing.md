@@ -24,6 +24,9 @@ Part of the [AutoFlow spec](../spec.md).
   - Who added and last changed each kind of record, including "Sample data".
   - Search across every type, ignoring case, including letters outside English.
   - The host and origin checks, on a computer and on Render's address.
+  - Many downloads and record requests at once, with the app's own connection pool limits.
+  - Oversized numbers in an address, and every number in an address having a maximum.
+  - The transaction pooler address is refused.
   - Sale edits keep the selling rules.
   - Error messages, field messages and stage labels come back in the language named by `Accept-Language`, and in English when it is missing or unknown. Every backend message exists in all three languages.
 - **Frontend (Vitest):** money, number and date formatting in each language, next and previous stages and the allowed moves (including the shipment lock), phase grouping and stuck badges, form validation (including amounts typed with a decimal comma), the sign-in screen, the user menu and its Light, Dark and System choices, the grouped search results, the language picker and its saved choice, every translation key existing in all three languages, and the colour contrast of every token pair.
