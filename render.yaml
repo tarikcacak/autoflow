@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: autoflow
+    runtime: python
+    plan: free
+    region: frankfurt
+    buildCommand: npm ci --include=dev --ignore-scripts && npm run build && uv sync --locked --no-dev
+    startCommand: uv run --no-dev --directory backend python -m app.main
+    healthCheckPath: /
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: NODE_VERSION
+        value: "26"
+      - key: DATABASE_URL
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_PUBLISHABLE_KEY
+        sync: false
+      - key: SUPABASE_SECRET_KEY
+        sync: false

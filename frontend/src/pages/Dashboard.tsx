@@ -12,6 +12,7 @@ import {
   formatMoney,
   formatMonth,
 } from "../lib/format";
+import { daysBetween, todayISO } from "../lib/forms";
 import { useDashboard } from "../lib/queries";
 import { phaseLabel, stageShort } from "../lib/stages";
 import type { Dashboard as D } from "../lib/types";
@@ -19,7 +20,6 @@ import type { Dashboard as D } from "../lib/types";
 const FLOW_COLUMNS = "3fr 3fr 2.3fr 1.8fr 4fr";
 const NOON = 12;
 const EVENING = 18;
-const MS_PER_DAY = 86_400_000;
 
 export function greeting(hour: number): string {
   if (hour < NOON) return translate("dashboard.morning");
@@ -27,14 +27,16 @@ export function greeting(hour: number): string {
   return translate("dashboard.evening");
 }
 
-export function dueLabel(dateISO: string | null, todayISO: string): string {
+export function dueLabel(dateISO: string | null, today: string): string {
   if (!dateISO) return "";
-  const days = Math.round((Date.parse(todayISO) - Date.parse(dateISO)) / MS_PER_DAY);
+  const days = daysBetween(dateISO, today);
   if (days < 0) return formatDate(dateISO);
   if (days === 0) return translate("dashboard.today");
   if (days === 1) return translate("dashboard.yesterday");
   return translate("dashboard.daysAgo", { count: days });
 }
+
+const companyToday = () => new Date(`${todayISO()}T00:00:00`);
 
 const monthRange = (months: { month: string }[]) => {
   const first = months[0]?.month;
@@ -54,12 +56,11 @@ const phaseAria = (p: { key: D["phases"][number]["key"]; count: number; stuck: n
 export function Dashboard() {
   const { t } = useTranslation();
   const { data, error, isLoading, refetch } = useDashboard();
-  const now = new Date();
-  const dateText = formatLongDate(now);
+  const dateText = formatLongDate(companyToday());
   return (
     <>
       <PageHeader
-        title={greeting(now.getHours())}
+        title={greeting(new Date().getHours())}
         sub={`${dateText}${data ? ` · ${t("dashboard.inPipeline", { count: data.total_cars })}` : ""}`}
       />
       {isLoading && <Loading />}

@@ -1,8 +1,9 @@
 """Reservations, sales and deliveries. Each one also moves the car, in the same transaction."""
 
-from datetime import date, datetime
+from collections.abc import Mapping
+from datetime import date
 
-from sqlalchemy import select
+from sqlalchemy import Select, select
 from sqlalchemy.engine import Connection
 
 from app import db
@@ -13,23 +14,27 @@ from app.services.cars import get_car
 from app.services.common import (
     car_facts,
     get_row,
+    lock_row,
     money_in,
     net_sale_eur_or_none,
     open_sale,
     set_stage,
 )
+from app.services.users import People, authorship, people_by_id
 from app.stages import RuleError, check_move
+from app.stamp import Stamp
 
 
-def sale_out(conn: Connection, s: dict) -> dict:
-    customer = None
-    if s["customer_id"]:
-        name = conn.execute(
-            select(db.customers.c.name).where(db.customers.c.id == s["customer_id"])
-        ).scalar()
-        customer = {"id": s["customer_id"], "name": name}
+def _sale_query() -> Select:
+    return select(db.sales, db.customers.c.name.label("customer_name")).outerjoin(
+        db.customers, db.customers.c.id == db.sales.c.customer_id
+    )
+
+
+def sale_out(s: Mapping, people: People) -> dict:
+    customer = {"id": s["customer_id"], "name": s["customer_name"]} if s["customer_id"] else None
     d = lambda v: v.isoformat() if v else None
-    net = net_sale_eur_or_none(s)
+    net = net_sale_eur_or_none(dict(s))
     return {
         "id": s["id"],
         "car_id": s["car_id"],
@@ -47,15 +52,17 @@ def sale_out(conn: Connection, s: dict) -> dict:
         "cancelled_on": d(s["cancelled_on"]),
         "deposit_outcome": s["deposit_outcome"],
         "notes": s["notes"],
+        **authorship(s, people),
     }
 
 
 def list_sales(conn: Connection, car_id: int) -> list[dict]:
     get_row(conn, db.cars, car_id, "Car")
     rows = conn.execute(
-        select(db.sales).where(db.sales.c.car_id == car_id).order_by(db.sales.c.id.desc())
+        _sale_query().where(db.sales.c.car_id == car_id).order_by(db.sales.c.id.desc())
     ).mappings()
-    return [sale_out(conn, dict(r)) for r in rows]
+    people = people_by_id(conn)
+    return [sale_out(r, people) for r in rows]
 
 
 def _customer(conn: Connection, customer_id) -> int:
@@ -75,8 +82,8 @@ def _need_date(value: date | None, field: str, message: str) -> date:
     return value
 
 
-def reserve(conn: Connection, car_id: int, data: dict, now: datetime) -> dict:
-    car = get_row(conn, db.cars, car_id, "Car")
+def reserve(conn: Connection, car_id: int, data: dict, stamp: Stamp) -> dict:
+    car = lock_row(conn, db.cars, car_id, "Car")
     if car["stage"] != "listed" or car["status"] != "active":
         raise RuleError(t("Only a car that is listed for sale can be reserved."), "not_listed")
     customer_id = _customer(conn, data.get("customer_id"))
@@ -92,17 +99,16 @@ def reserve(conn: Connection, car_id: int, data: dict, now: datetime) -> dict:
             deposit_rate=rate,
             reserved_on=reserved_on,
             notes=(data.get("notes") or None),
-            created_at=now,
-            updated_at=now,
+            **stamp.added(),
         )
     )
     check_move(car_facts(conn, car), "reserved")
-    set_stage(conn, car, "reserved", now, "move", data.get("note"))
-    return get_car(conn, car_id, now)
+    set_stage(conn, car, "reserved", stamp, "move", data.get("note"))
+    return get_car(conn, car_id, stamp.now)
 
 
-def sell(conn: Connection, car_id: int, data: dict, now: datetime) -> dict:
-    car = get_row(conn, db.cars, car_id, "Car")
+def sell(conn: Connection, car_id: int, data: dict, stamp: Stamp) -> dict:
+    car = lock_row(conn, db.cars, car_id, "Car")
     sale = open_sale(conn, car_id)
     if car["stage"] != "reserved" or not sale:
         raise RuleError(t("Only a reserved car can be sold. Reserve it first."), "not_reserved")
@@ -130,7 +136,7 @@ def sell(conn: Connection, car_id: int, data: dict, now: datetime) -> dict:
         "sale_price_rate": rate,
         "sale_vat_cents": vat,
         "sold_on": sold_on,
-        "updated_at": now,
+        **stamp.changed(),
     }
     if data.get("customer_id"):
         values["customer_id"] = _customer(conn, data["customer_id"])
@@ -138,12 +144,12 @@ def sell(conn: Connection, car_id: int, data: dict, now: datetime) -> dict:
         values["notes"] = data["notes"] or None
     conn.execute(db.sales.update().where(db.sales.c.id == sale["id"]).values(**values))
     check_move(car_facts(conn, car), "sold")
-    set_stage(conn, car, "sold", now, "move", data.get("note"))
-    return get_car(conn, car_id, now)
+    set_stage(conn, car, "sold", stamp, "move", data.get("note"))
+    return get_car(conn, car_id, stamp.now)
 
 
-def deliver(conn: Connection, car_id: int, data: dict, now: datetime) -> dict:
-    car = get_row(conn, db.cars, car_id, "Car")
+def deliver(conn: Connection, car_id: int, data: dict, stamp: Stamp) -> dict:
+    car = lock_row(conn, db.cars, car_id, "Car")
     sale = open_sale(conn, car_id)
     if car["stage"] != "sold" or not sale:
         raise RuleError(t("Only a sold car can be delivered."), "not_sold")
@@ -156,11 +162,11 @@ def deliver(conn: Connection, car_id: int, data: dict, now: datetime) -> dict:
     conn.execute(
         db.sales.update()
         .where(db.sales.c.id == sale["id"])
-        .values(delivered_on=delivered_on, updated_at=now)
+        .values(delivered_on=delivered_on, **stamp.changed())
     )
     check_move(car_facts(conn, car), "delivered")
-    set_stage(conn, car, "delivered", now, "move", data.get("note"))
-    return get_car(conn, car_id, now)
+    set_stage(conn, car, "delivered", stamp, "move", data.get("note"))
+    return get_car(conn, car_id, stamp.now)
 
 
 def _check_sale(s: dict) -> None:
@@ -178,8 +184,8 @@ def _check_sale(s: dict) -> None:
         raise Invalid(t("Check the highlighted fields."), errors)
 
 
-def update_sale(conn: Connection, sale_id: int, data: dict, now: datetime) -> dict:
-    sale = get_row(conn, db.sales, sale_id, "Sale")
+def update_sale(conn: Connection, sale_id: int, data: dict, stamp: Stamp) -> dict:
+    sale = lock_row(conn, db.sales, sale_id, "Sale")
     values: dict = {}
     if "notes" in data:
         values["notes"] = data["notes"] or None
@@ -213,6 +219,7 @@ def update_sale(conn: Connection, sale_id: int, data: dict, now: datetime) -> di
     _check_sale(sale | values)
     if values:
         conn.execute(
-            db.sales.update().where(db.sales.c.id == sale_id).values(**values, updated_at=now)
+            db.sales.update().where(db.sales.c.id == sale_id).values(**values, **stamp.changed())
         )
-    return sale_out(conn, get_row(conn, db.sales, sale_id, "Sale"))
+    saved = conn.execute(_sale_query().where(db.sales.c.id == sale_id)).mappings().one()
+    return sale_out(saved, people_by_id(conn))

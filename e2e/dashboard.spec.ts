@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 import { advance, makeCar, ok } from "./helpers";
 
 const euros = (text: string) =>
@@ -75,24 +75,6 @@ test("clicking a phase opens the board on that phase; the board opens on the mos
   await expect(page.getByTestId("lane-inspection")).toBeVisible();
   await page.goto("/pipeline");
   await expect(page.getByRole("tab", { selected: true })).toBeVisible();
-});
-
-test("dark and light mode both render, and the choice is remembered", async ({ page }) => {
-  await page.goto("/");
-  const bg = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-  const toggle = page.getByRole("button", { name: /Switch to (dark|light) mode/ });
-  if ((await toggle.getAttribute("data-theme")) === "dark") await toggle.click();
-  await expect(page.locator("html")).not.toHaveClass(/dark/);
-  expect(await bg()).toBe("rgb(240, 244, 245)");
-  await expect(page.getByTestId("money-tied-up")).toBeVisible();
-
-  await page.getByRole("button", { name: "Switch to dark mode" }).click();
-  await expect(page.locator("html")).toHaveClass(/dark/);
-  expect(await bg()).toBe("rgb(4, 35, 46)");
-  await page.reload();
-  await expect(page.locator("html")).toHaveClass(/dark/);
-  await expect(page.getByTestId("money-tied-up")).toBeVisible();
-  await page.getByRole("button", { name: "Switch to light mode" }).click();
 });
 
 test("the app makes no requests outside this machine", async ({ page }) => {

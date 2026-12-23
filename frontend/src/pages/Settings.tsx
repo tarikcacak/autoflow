@@ -7,6 +7,7 @@ import { translate } from "../i18n";
 import { api } from "../lib/api";
 import { useAction, useSettings } from "../lib/queries";
 import { formatDateTime } from "../lib/format";
+import { daysBetween, todayISO } from "../lib/forms";
 import { rateToInput } from "../lib/money";
 import { STAGES, stageLabel } from "../lib/stages";
 import type { Settings, StageKey } from "../lib/types";
@@ -33,7 +34,7 @@ export function SettingsPage() {
   );
 }
 
-const MS_PER_DAY = 86_400_000;
+const ISO_DATE_LENGTH = 10;
 const MIN_LIMIT_DAYS = 1;
 const MAX_LIMIT_DAYS = 3650;
 const STALE_BACKUP_DAYS = 7;
@@ -151,29 +152,33 @@ function Money({ settings }: { settings: Settings }) {
   );
 }
 
-function backupText(lastBackupAt: string | null, now: number): string {
-  if (!lastBackupAt) return translate("settings.never");
-  const days = Math.floor((now - new Date(lastBackupAt).getTime()) / MS_PER_DAY);
-  const ago =
-    days === 0 ? translate("settings.today") : translate("settings.daysAgo", { count: days });
-  return `${formatDateTime(lastBackupAt)} (${ago})`;
+const backupAge = (lastBackupAt: string): number =>
+  daysBetween(lastBackupAt.slice(0, ISO_DATE_LENGTH), todayISO());
+
+function ageText(days: number): string {
+  if (days === 0) return translate("settings.today");
+  if (days === 1) return translate("settings.yesterday");
+  return translate("settings.daysAgo", { count: days });
 }
+
+const isStale = (lastBackupAt: string | null): boolean =>
+  !lastBackupAt || backupAge(lastBackupAt) > STALE_BACKUP_DAYS;
+
+const backupText = (lastBackupAt: string | null): string =>
+  lastBackupAt
+    ? `${formatDateTime(lastBackupAt)} (${ageText(backupAge(lastBackupAt))})`
+    : translate("settings.never");
 
 function Backup({ settings }: { settings: Settings }) {
   const { t } = useTranslation();
-  const [now] = useState(Date.now);
   const last = settings.last_backup_at;
-  const days = last ? Math.floor((now - new Date(last).getTime()) / MS_PER_DAY) : null;
   return (
     <section className="panel">
       <h2 className="panel-title">{t("settings.backupsTitle")}</h2>
       <p className="mb-3">
         {t("settings.lastBackup")}{" "}
-        <b
-          className={days === null || days > STALE_BACKUP_DAYS ? "text-over" : "text-strong"}
-          data-testid="last-backup"
-        >
-          {backupText(last, now)}
+        <b className={isStale(last) ? "text-over" : "text-strong"} data-testid="last-backup">
+          {backupText(last)}
         </b>
       </p>
       <p className="text-muted text-[13px]">

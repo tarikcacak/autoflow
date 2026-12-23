@@ -1,16 +1,13 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { LANGUAGES, currentLanguage, isLanguage, setLanguage } from "../i18n";
-import { api } from "../lib/api";
+import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { useDashboard } from "../lib/queries";
 import { APP_NAME } from "../lib/stages";
-import { applyTheme, initialTheme, type Theme } from "../lib/theme";
-import type { Car, Page } from "../lib/types";
 import { AddCarDialog } from "./AddCarDialog";
-import { StageBadge } from "./Badge";
+import { GlobalSearch } from "./GlobalSearch";
 import { Icon } from "./Icon";
+import { LanguagePicker } from "./LanguagePicker";
+import { UserMenu } from "./UserMenu";
 
 const NAV: [string, string, string][] = [
   ["/", "dashboard", "nav.dashboard"],
@@ -21,9 +18,6 @@ const NAV: [string, string, string][] = [
   ["/leads", "leads", "nav.leads"],
   ["/suppliers", "suppliers", "nav.suppliers"],
 ];
-
-const SEARCH_RESULTS_ID = "search-results";
-const searchOptionId = (carId: number) => `search-option-${carId}`;
 
 const AddCarCtx = createContext<() => void>(() => {});
 export const useAddCar = () => useContext(AddCarCtx);
@@ -47,9 +41,9 @@ export function Layout() {
   );
 }
 
-function Logo() {
+export function Logo({ className = "text-white" }: { className?: string }) {
   return (
-    <div className="flex items-center gap-[10px] font-bold text-[17px] text-white">
+    <span className={`flex items-center gap-[10px] font-bold text-[17px] ${className}`}>
       <span
         className="w-8 h-8 rounded-[9px] grid place-items-center"
         style={{ background: "var(--sea-green)", color: "var(--midnight)" }}
@@ -57,7 +51,7 @@ function Logo() {
         <Icon name="car" className="!w-[22px] !h-[22px] [stroke-width:2]" />
       </span>
       {APP_NAME}
-    </div>
+    </span>
   );
 }
 
@@ -152,175 +146,14 @@ export function PageHeader({
       </div>
       {actions}
       <GlobalSearch />
-      <LanguagePicker />
-      <ThemeToggle />
+      <div className="flex flex-none items-center gap-3 md:gap-[14px]">
+        <LanguagePicker />
+        <UserMenu />
+      </div>
       <button className="btn primary" onClick={addCar}>
         <Icon name="plus" />
         {t("header.addCar")}
       </button>
     </header>
-  );
-}
-
-export function LanguagePicker() {
-  const { t } = useTranslation();
-  const queryClient = useQueryClient();
-  const change = async (value: string) => {
-    if (!isLanguage(value)) return;
-    await setLanguage(value);
-    await queryClient.invalidateQueries();
-  };
-  return (
-    <div className="language-picker">
-      <select
-        className="input"
-        value={currentLanguage()}
-        onChange={(e) => void change(e.target.value)}
-        aria-label={t("language.label")}
-        title={t("language.label")}
-        data-testid="language-picker"
-      >
-        {LANGUAGES.map((l) => (
-          <option key={l.code} value={l.code} lang={l.code}>
-            {l.name}
-          </option>
-        ))}
-      </select>
-      <Icon name="chevron" className="language-picker-arrow" />
-    </div>
-  );
-}
-
-export function ThemeToggle() {
-  const { t } = useTranslation();
-  const [theme, setTheme] = useState<Theme>(() =>
-    document.documentElement.classList.contains("dark") ? "dark" : initialTheme(),
-  );
-  const next: Theme = theme === "dark" ? "light" : "dark";
-  const label = next === "dark" ? t("header.switchToDark") : t("header.switchToLight");
-  return (
-    <button
-      className="w-10 h-10 rounded-[10px] grid place-items-center text-ink"
-      style={{ background: "var(--panel)", boxShadow: "var(--shadow)" }}
-      onClick={() => {
-        applyTheme(next);
-        setTheme(next);
-      }}
-      aria-label={label}
-      title={label}
-      data-theme={theme}
-    >
-      <Icon name={theme === "dark" ? "sun" : "moon"} />
-    </button>
-  );
-}
-
-/** Search by VIN, make or model. Enter opens the first match: two interactions from any page. */
-function GlobalSearch() {
-  const { t } = useTranslation();
-  const [q, setQ] = useState("");
-  const [open, setOpen] = useState(false);
-  const [active, setActive] = useState(0);
-  const nav = useNavigate();
-  const ref = useRef<HTMLDivElement>(null);
-  const term = q.trim();
-  const results = useQuery({
-    queryKey: ["search", term],
-    queryFn: () => api.get<Page<Car>>("/cars", { q: term, status: "all", page_size: 8 }),
-    enabled: term.length >= 2,
-    staleTime: 5000,
-  });
-  const items = term.length >= 2 ? (results.data?.items ?? []) : [];
-
-  useEffect(() => {
-    const close = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener("mousedown", close);
-    return () => document.removeEventListener("mousedown", close);
-  }, []);
-
-  const go = (car: Car) => {
-    setOpen(false);
-    setQ("");
-    nav(`/cars/${car.id}`);
-  };
-
-  return (
-    <div ref={ref} className="relative w-full sm:w-[300px] lg:w-[340px] order-last sm:order-none">
-      <div
-        className="flex items-center gap-[10px] rounded-[10px] px-[14px] py-[10px] text-muted"
-        style={{ background: "var(--panel)", boxShadow: "var(--shadow)" }}
-      >
-        <Icon name="search" />
-        <input
-          className="bg-transparent border-0 outline-none flex-1 min-w-0 text-ink placeholder:text-muted"
-          placeholder={t("header.searchPlaceholder")}
-          aria-label={t("header.searchLabel")}
-          role="combobox"
-          aria-expanded={open && items.length > 0}
-          aria-controls={SEARCH_RESULTS_ID}
-          aria-activedescendant={items[active] ? searchOptionId(items[active].id) : undefined}
-          value={q}
-          onChange={(e) => {
-            setQ(e.target.value);
-            setOpen(true);
-            setActive(0);
-          }}
-          onFocus={() => setOpen(true)}
-          onKeyDown={(e) => {
-            if (e.key === "ArrowDown") {
-              e.preventDefault();
-              setActive((a) => Math.min(a + 1, items.length - 1));
-            }
-            if (e.key === "ArrowUp") {
-              e.preventDefault();
-              setActive((a) => Math.max(a - 1, 0));
-            }
-            if (e.key === "Enter" && items[active]) go(items[active]);
-            if (e.key === "Escape") setOpen(false);
-          }}
-        />
-      </div>
-      {open && term.length >= 2 && (
-        <div
-          id={SEARCH_RESULTS_ID}
-          role="listbox"
-          className="menu absolute left-0 right-0 top-[calc(100%+6px)]"
-        >
-          {items.length === 0 && !results.isFetching && (
-            <div className="px-3 py-2 text-muted text-[13px]">{t("header.noMatch", { term })}</div>
-          )}
-          {items.map((c, i) => (
-            <div
-              key={c.id}
-              id={searchOptionId(c.id)}
-              role="option"
-              tabIndex={-1}
-              aria-selected={i === active}
-              className="menu-item"
-              data-highlighted={i === active ? "" : undefined}
-              onMouseEnter={() => setActive(i)}
-              onMouseDown={(e) => {
-                e.preventDefault();
-                go(c);
-              }}
-            >
-              <div className="flex-1 min-w-0">
-                <div className="font-semibold text-strong truncate">
-                  {c.make} {c.model} <span className="text-muted font-normal">{c.year}</span>
-                </div>
-                <div className="mono text-[12px] text-muted">{c.vin ?? t("common.noVinYet")}</div>
-              </div>
-              {c.status === "dropped" ? (
-                <span className="badge neutral">{t("common.dropped")}</span>
-              ) : (
-                <StageBadge stage={c.stage} short />
-              )}
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
   );
 }

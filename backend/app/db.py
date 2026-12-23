@@ -3,7 +3,6 @@
 Schema changes go through Alembic (backend/migrations). Never drop and reseed real data.
 """
 
-from datetime import datetime
 from pathlib import Path
 
 from sqlalchemy import (
@@ -25,6 +24,8 @@ from sqlalchemy import (
 )
 from sqlalchemy.engine import Connection, Engine
 
+from app.clock import company_now
+
 metadata = MetaData(
     naming_convention={
         "ix": "ix_%(column_0_label)s",
@@ -35,23 +36,36 @@ metadata = MetaData(
 )
 
 
-def _now() -> datetime:
-    return datetime.now()
-
-
 def _common() -> list[Column]:
     return [
         Column("id", Integer, primary_key=True),
-        Column("created_at", DateTime, nullable=False, default=_now),
-        Column("updated_at", DateTime, nullable=False, default=_now, onupdate=_now),
+        Column("created_at", DateTime, nullable=False, default=company_now),
+        Column("updated_at", DateTime, nullable=False, default=company_now),
         Column("is_sample", Boolean, nullable=False, default=False),
     ]
 
+
+def _authors() -> list[Column]:
+    return [
+        Column("created_by", Integer, ForeignKey("users.id")),
+        Column("updated_by", Integer, ForeignKey("users.id")),
+    ]
+
+
+users = Table(
+    "users",
+    metadata,
+    *_common(),
+    Column("auth_id", String(100), nullable=False, unique=True),
+    Column("email", Text, nullable=False),
+    Column("name", Text),
+)
 
 suppliers = Table(
     "suppliers",
     metadata,
     *_common(),
+    *_authors(),
     Column("name", String(200), nullable=False),
     Column("kind", String(20), nullable=False),  # auction, dealer, private
     Column("country", String(100)),
@@ -65,6 +79,7 @@ customers = Table(
     "customers",
     metadata,
     *_common(),
+    *_authors(),
     Column("name", String(200), nullable=False),
     Column("phone", String(50)),
     Column("email", String(200)),
@@ -76,6 +91,7 @@ cars = Table(
     "cars",
     metadata,
     *_common(),
+    *_authors(),
     Column("vin", String(17)),
     Column("make", String(100), nullable=False),
     Column("model", String(100), nullable=False),
@@ -88,36 +104,40 @@ cars = Table(
     Column("asking_price_cents", Integer),
     Column("asking_price_currency", String(3)),
     Column("stage", String(30), nullable=False, default="sourcing"),
-    Column("stage_entered_at", DateTime, nullable=False, default=_now),
+    Column("stage_entered_at", DateTime, nullable=False, default=company_now),
     Column("status", String(20), nullable=False, default="active"),  # active, dropped
     Column("dropped_reason", Text),
     Column("notes", Text),
 )
+_has_active_vin = (cars.c.status != "dropped") & cars.c.vin.isnot(None)
 # A VIN is unique among cars that have not been dropped.
 Index(
     "uq_cars_vin_active",
     cars.c.vin,
     unique=True,
-    sqlite_where=(cars.c.status != "dropped") & cars.c.vin.isnot(None),
+    sqlite_where=_has_active_vin,
+    postgresql_where=_has_active_vin,
 )
 
 stage_events = Table(
     "stage_events",
     metadata,
     *_common(),
+    *_authors(),
     Column("car_id", Integer, ForeignKey("cars.id"), nullable=False, index=True),
     Column("from_stage", String(30)),
     Column("to_stage", String(30)),
     Column("kind", String(20), nullable=False),  # move, cancel, drop, restore
     Column("note", Text),
     Column("shipment_id", Integer, ForeignKey("shipments.id")),
-    Column("at", DateTime, nullable=False, default=_now),
+    Column("at", DateTime, nullable=False, default=company_now),
 )
 
 costs = Table(
     "costs",
     metadata,
     *_common(),
+    *_authors(),
     Column("car_id", Integer, ForeignKey("cars.id"), nullable=False, index=True),
     Column("category", String(20), nullable=False),
     Column("description", Text),
@@ -132,6 +152,7 @@ sales = Table(
     "sales",
     metadata,
     *_common(),
+    *_authors(),
     Column("car_id", Integer, ForeignKey("cars.id"), nullable=False, index=True),
     Column("customer_id", Integer, ForeignKey("customers.id")),
     Column("status", String(20), nullable=False),  # reserved, sold, cancelled
@@ -149,18 +170,21 @@ sales = Table(
     Column("deposit_outcome", String(20)),  # kept, refunded
     Column("notes", Text),
 )
+_is_open_sale = sales.c.status != "cancelled"
 # Each car has at most one sale that is not cancelled.
 Index(
     "uq_sales_car_open",
     sales.c.car_id,
     unique=True,
-    sqlite_where=sales.c.status != "cancelled",
+    sqlite_where=_is_open_sale,
+    postgresql_where=_is_open_sale,
 )
 
 leads = Table(
     "leads",
     metadata,
     *_common(),
+    *_authors(),
     Column("customer_id", Integer, ForeignKey("customers.id"), nullable=False),
     Column("car_id", Integer, ForeignKey("cars.id")),
     Column("status", String(20), nullable=False, default="new"),
@@ -172,6 +196,7 @@ shipments = Table(
     "shipments",
     metadata,
     *_common(),
+    *_authors(),
     Column("reference", String(50), nullable=False, unique=True),
     Column("mode", String(20), nullable=False),  # truck, container
     Column("carrier", String(200)),
@@ -198,6 +223,7 @@ documents = Table(
     "documents",
     metadata,
     *_common(),
+    *_authors(),
     Column("car_id", Integer, ForeignKey("cars.id"), nullable=False, index=True),
     Column("kind", String(20), nullable=False),  # photo, document
     Column("original_name", String(300), nullable=False),
@@ -229,6 +255,40 @@ DATA_TABLES = [
 ]
 
 
+SCHEMA = "autoflow"
+POSTGRES = "postgresql"
+POOL_SIZE = 5
+POOL_OVERFLOW = 5
+CONNECT_TIMEOUT_SECONDS = 10
+
+
+def is_postgres(conn: Connection) -> bool:
+    return conn.dialect.name == POSTGRES
+
+
+def _use_schema(dbapi_conn, _record) -> None:
+    dbapi_conn.autocommit = True
+    with dbapi_conn.cursor() as cursor:
+        cursor.execute(f"SET search_path TO {SCHEMA}")
+    dbapi_conn.autocommit = False
+
+
+def make_postgres_engine(url: str) -> Engine:
+    engine = create_engine(
+        url,
+        pool_size=POOL_SIZE,
+        max_overflow=POOL_OVERFLOW,
+        pool_pre_ping=True,
+        connect_args={"connect_timeout": CONNECT_TIMEOUT_SECONDS},
+    )
+    event.listen(engine, "connect", _use_schema, insert=True)
+    return engine
+
+
+def _lowercase(value: object) -> str | None:
+    return None if value is None else str(value).lower()
+
+
 def make_engine(path: Path) -> Engine:
     path.parent.mkdir(parents=True, exist_ok=True)
     engine = create_engine(f"sqlite:///{path}", future=True)
@@ -239,6 +299,7 @@ def make_engine(path: Path) -> Engine:
         cur.execute("PRAGMA foreign_keys=ON")
         cur.execute("PRAGMA journal_mode=WAL")
         cur.close()
+        dbapi_conn.create_function("lower", 1, _lowercase, deterministic=True)
 
     return engine
 

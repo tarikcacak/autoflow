@@ -8,13 +8,15 @@
     <script>
       // Set the theme before the first paint, so there is no flash.
       (function () {
+        var saved = null;
         try {
-          var saved = localStorage.getItem("autoflow-theme");
-          var dark = saved
-            ? saved === "dark"
-            : window.matchMedia("(prefers-color-scheme: dark)").matches;
-          if (dark) document.documentElement.classList.add("dark");
+          saved = localStorage.getItem("autoflow-theme");
         } catch (e) {}
+        var followsDevice = saved !== "light" && saved !== "dark";
+        var dark = followsDevice
+          ? window.matchMedia("(prefers-color-scheme: dark)").matches
+          : saved === "dark";
+        if (dark) document.documentElement.classList.add("dark");
       })();
     </script>
   </head>

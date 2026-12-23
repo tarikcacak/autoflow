@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { Car } from "../lib/types";
-import { buildCar } from "../test/builders";
+import { CHANGED_BY_MARKO, CHANGED_BY_MARKO_LINE, buildCar } from "../test/builders";
 import {
   buildCarAt,
   CAR_DETAIL_PATH,
@@ -198,6 +198,11 @@ describe("CarDetail overview", () => {
     expect(screen.getByRole("link", { name: /SH-004/ })).toHaveAttribute("href", "/shipments/4");
     expect(screen.getByText("€18,000.00")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
+  });
+
+  it("shows who added and last changed the car", async () => {
+    setup(buildCar(CHANGED_BY_MARKO));
+    expect(await screen.findByText(CHANGED_BY_MARKO_LINE)).toBeInTheDocument();
   });
 
   it("saves the edited details", async () => {

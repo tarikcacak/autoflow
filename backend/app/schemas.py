@@ -1,15 +1,42 @@
 """Request bodies. PATCH bodies are read with exclude_unset, so only the fields sent are changed."""
 
 from datetime import date
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 Currency = Literal["EUR", "BAM", "USD"]
+
+MAX_WHOLE_NUMBER = 2_147_483_647
+CHOICE_LENGTH = 50
+SHORT_TEXT_LENGTH = 50
+MEDIUM_TEXT_LENGTH = 100
+LONG_TEXT_LENGTH = 200
+NOTES_LENGTH = 10_000
+VIN_INPUT_LENGTH = 40
+RATE_LENGTH = 20
+WITHOUT_EXPONENT = "^[^eE]*$"
+AUTHOR_FIELDS = ("created_by", "updated_by")
+
+WholeNumber = Annotated[int, Field(ge=-MAX_WHOLE_NUMBER, le=MAX_WHOLE_NUMBER)]
+Choice = Annotated[str, Field(max_length=CHOICE_LENGTH)]
+ShortText = Annotated[str, Field(max_length=SHORT_TEXT_LENGTH)]
+MediumText = Annotated[str, Field(max_length=MEDIUM_TEXT_LENGTH)]
+LongText = Annotated[str, Field(max_length=LONG_TEXT_LENGTH)]
+NotesText = Annotated[str, Field(max_length=NOTES_LENGTH)]
+VinText = Annotated[str, Field(max_length=VIN_INPUT_LENGTH)]
+RateText = Annotated[str, Field(max_length=RATE_LENGTH, pattern=WITHOUT_EXPONENT)]
 
 
 class Body(BaseModel):
     model_config = ConfigDict(extra="forbid")
+
+    @model_validator(mode="before")
+    @classmethod
+    def ignore_authors(cls, sent: object) -> object:
+        if not isinstance(sent, dict):
+            return sent
+        return {name: value for name, value in sent.items() if name not in AUTHOR_FIELDS}
 
     def data(self) -> dict:
         out = self.model_dump(exclude_unset=True)
@@ -17,147 +44,147 @@ class Body(BaseModel):
 
 
 class MoneyIn(BaseModel):
-    cents: int
+    cents: WholeNumber
     currency: Currency
-    rate: str | None = None
+    rate: RateText | None = None
 
 
 class CarCreate(Body):
-    make: str = Field(max_length=100)
-    model: str = Field(max_length=100)
-    year: int | None = None
-    supplier_id: int | None = None
-    vin: str | None = Field(default=None, max_length=40)
+    make: MediumText
+    model: MediumText
+    year: WholeNumber | None = None
+    supplier_id: WholeNumber | None = None
+    vin: VinText | None = None
     purchase_cost: MoneyIn | None = None
-    mileage_km: int | None = None
-    fuel: str | None = None
-    color: str | None = Field(default=None, max_length=50)
-    location: str | None = Field(default=None, max_length=200)
+    mileage_km: WholeNumber | None = None
+    fuel: Choice | None = None
+    color: ShortText | None = None
+    location: LongText | None = None
     asking_price: MoneyIn | None = None
-    notes: str | None = None
+    notes: NotesText | None = None
 
 
 class CarUpdate(Body):
-    vin: str | None = Field(default=None, max_length=40)
-    make: str | None = Field(default=None, max_length=100)
-    model: str | None = Field(default=None, max_length=100)
-    year: int | None = None
-    mileage_km: int | None = None
-    fuel: str | None = None
-    color: str | None = Field(default=None, max_length=50)
-    location: str | None = Field(default=None, max_length=200)
-    supplier_id: int | None = None
+    vin: VinText | None = None
+    make: MediumText | None = None
+    model: MediumText | None = None
+    year: WholeNumber | None = None
+    mileage_km: WholeNumber | None = None
+    fuel: Choice | None = None
+    color: ShortText | None = None
+    location: LongText | None = None
+    supplier_id: WholeNumber | None = None
     asking_price: MoneyIn | None = None
-    notes: str | None = None
+    notes: NotesText | None = None
 
 
 class MoveIn(Body):
-    to_stage: str
-    note: str | None = None
+    to_stage: Choice
+    note: NotesText | None = None
     deposit_outcome: Literal["kept", "refunded"] | None = None
 
 
 class CancelIn(Body):
     deposit_outcome: Literal["kept", "refunded"] | None = None
-    note: str | None = None
+    note: NotesText | None = None
 
 
 class DropIn(Body):
-    reason: str | None = None
+    reason: NotesText | None = None
 
 
 class CostIn(Body):
-    category: str
-    description: str | None = None
+    category: Choice
+    description: NotesText | None = None
     amount: MoneyIn | None = None
     vat_reclaimable: bool | None = None
     incurred_on: date | None = None
 
 
 class CostUpdate(Body):
-    category: str | None = None
-    description: str | None = None
+    category: Choice | None = None
+    description: NotesText | None = None
     amount: MoneyIn | None = None
     vat_reclaimable: bool | None = None
     incurred_on: date | None = None
 
 
 class ReserveIn(Body):
-    customer_id: int | None = None
+    customer_id: WholeNumber | None = None
     deposit: MoneyIn | None = None
     reserved_on: date | None = None
-    notes: str | None = None
-    note: str | None = None
+    notes: NotesText | None = None
+    note: NotesText | None = None
 
 
 class SellIn(Body):
     sale_price: MoneyIn | None = None
-    sale_vat_cents: int | None = None
+    sale_vat_cents: WholeNumber | None = None
     sold_on: date | None = None
-    customer_id: int | None = None
-    notes: str | None = None
-    note: str | None = None
+    customer_id: WholeNumber | None = None
+    notes: NotesText | None = None
+    note: NotesText | None = None
 
 
 class DeliverIn(Body):
     delivered_on: date | None = None
-    note: str | None = None
+    note: NotesText | None = None
 
 
 class SaleUpdate(Body):
-    customer_id: int | None = None
+    customer_id: WholeNumber | None = None
     deposit: MoneyIn | None = None
     reserved_on: date | None = None
     sale_price: MoneyIn | None = None
-    sale_vat_cents: int | None = None
+    sale_vat_cents: WholeNumber | None = None
     sold_on: date | None = None
     delivered_on: date | None = None
-    notes: str | None = None
+    notes: NotesText | None = None
 
 
 class SupplierIn(Body):
-    name: str | None = Field(default=None, max_length=200)
-    kind: str | None = None
-    country: str | None = None
-    contact_name: str | None = None
-    phone: str | None = None
-    email: str | None = None
-    notes: str | None = None
+    name: LongText | None = None
+    kind: Choice | None = None
+    country: MediumText | None = None
+    contact_name: LongText | None = None
+    phone: ShortText | None = None
+    email: LongText | None = None
+    notes: NotesText | None = None
 
 
 class CustomerIn(Body):
-    name: str | None = Field(default=None, max_length=200)
-    phone: str | None = None
-    email: str | None = None
-    city: str | None = None
-    notes: str | None = None
+    name: LongText | None = None
+    phone: ShortText | None = None
+    email: LongText | None = None
+    city: MediumText | None = None
+    notes: NotesText | None = None
 
 
 class LeadIn(Body):
-    customer_id: int | None = None
-    car_id: int | None = None
-    status: str | None = None
+    customer_id: WholeNumber | None = None
+    car_id: WholeNumber | None = None
+    status: Choice | None = None
     follow_up_on: date | None = None
-    notes: str | None = None
+    notes: NotesText | None = None
 
 
 class ShipmentIn(Body):
-    reference: str | None = Field(default=None, max_length=50)
-    mode: str | None = None
-    carrier: str | None = None
-    tracking_number: str | None = None
-    origin: str | None = None
-    destination: str | None = None
+    reference: ShortText | None = None
+    mode: Choice | None = None
+    carrier: LongText | None = None
+    tracking_number: MediumText | None = None
+    origin: LongText | None = None
+    destination: LongText | None = None
     departed_on: date | None = None
     expected_arrival_on: date | None = None
     arrived_on: date | None = None
-    stage: str | None = None
-    notes: str | None = None
+    stage: Choice | None = None
+    notes: NotesText | None = None
 
 
 class ShipmentMoveIn(Body):
-    to_stage: str
-    note: str | None = None
+    to_stage: Choice
+    note: NotesText | None = None
 
 
 class SettingsIn(Body):

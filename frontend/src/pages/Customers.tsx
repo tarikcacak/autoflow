@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Icon } from "../components/Icon";
 import { PageHeader } from "../components/Layout";
+import { RecordAuthors } from "../components/RecordAuthors";
 import { RecordForm, blankFrom, type FieldDef } from "../components/RecordForm";
 import { SimpleList } from "../components/SimpleList";
 import { Empty, ErrorBox, Loading } from "../components/States";
@@ -128,6 +129,7 @@ export function CustomerDetail() {
           </>
         }
       />
+      <RecordAuthors record={c} className="-mt-2" />
       <div className="grid gap-6 grid-cols-1 lg:grid-cols-2 items-start">
         <section className="panel">
           <h2 className="panel-title">

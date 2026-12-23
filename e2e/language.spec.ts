@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 import { makeCar } from "./helpers";
 
 const mainNav = (page: Page, name: string) => page.getByRole("navigation", { name });

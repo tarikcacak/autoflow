@@ -7,9 +7,10 @@ import { renderWithApp } from "../test/render";
 import { SettingsPage } from "./Settings";
 
 const NOW = new Date("2026-12-22T12:00:00Z");
-const TODAY_BACKUP = "2026-12-22T08:00:00Z";
-const RECENT_BACKUP = "2026-12-19T08:00:00Z";
-const OLD_BACKUP = "2026-12-01T08:00:00Z";
+const TODAY_BACKUP = "2026-12-22T09:00:00";
+const YESTERDAY_EVENING_BACKUP = "2026-12-21T20:00:00";
+const RECENT_BACKUP = "2026-12-19T09:00:00";
+const OLD_BACKUP = "2026-12-01T09:00:00";
 const INVALID_DAYS = "0";
 const TOO_MANY_DAYS = "3651";
 
@@ -29,6 +30,7 @@ describe("Settings page", () => {
 
   afterEach(() => {
     vi.useRealTimers();
+    vi.unstubAllEnvs();
   });
 
   it("shows the API error when settings can't be loaded", async () => {
@@ -123,6 +125,23 @@ describe("Settings page", () => {
     renderSettings({ last_backup_at: TODAY_BACKUP });
     expect(await screen.findByTestId("last-backup")).toHaveTextContent(/22 Dec 2026.*\(today\)/);
     expect(lastBackup()).toHaveClass("text-strong");
+  });
+
+  it("says yesterday for a backup made the evening before", async () => {
+    renderSettings({ last_backup_at: YESTERDAY_EVENING_BACKUP });
+    expect(await screen.findByTestId("last-backup")).toHaveTextContent("(yesterday)");
+  });
+
+  it.each([
+    ["America/Los_Angeles", "2026-12-21T23:30:00Z", "2026-12-22T00:20:00", "today"],
+    ["Asia/Tokyo", "2026-12-22T16:00:00Z", "2026-12-22T00:20:00", "today"],
+    ["America/Los_Angeles", "2026-12-21T23:30:00Z", "2026-12-21T23:50:00", "yesterday"],
+  ])("counts a backup's age in the company's days on a device in %s", async (...testCase) => {
+    const [timezone, now, backupAt, age] = testCase;
+    vi.stubEnv("TZ", timezone);
+    vi.setSystemTime(new Date(now));
+    renderSettings({ last_backup_at: backupAt });
+    expect(await screen.findByTestId("last-backup")).toHaveTextContent(`(${age})`);
   });
 
   it("shows a recent backup's age in days", async () => {

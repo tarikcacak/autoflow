@@ -1,7 +1,16 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { Lead } from "../lib/types";
-import { buildCar, buildCustomer, buildLead, buildSale, eur, page } from "../test/builders";
+import {
+  CHANGED_BY_MARKO,
+  CHANGED_BY_MARKO_LINE,
+  buildCar,
+  buildCustomer,
+  buildLead,
+  buildSale,
+  eur,
+  page,
+} from "../test/builders";
 import { buildCarAt, CAR_URL, carDetailRoutes, carTabRoute } from "../test/builders-car";
 import { apiError, mockApi, reply } from "../test/mock-api";
 import { renderWithApp } from "../test/render";
@@ -86,6 +95,11 @@ describe("Sale tab", () => {
     expect(within(kept).queryByRole("link")).not.toBeInTheDocument();
     expect(within(refunded).getByTestId("deposit-outcome")).toHaveTextContent("Refunded");
     expect(screen.queryByText("No reservation yet.")).not.toBeInTheDocument();
+  });
+
+  it("shows who added and last changed a sale", async () => {
+    setup({ [`GET ${CAR_URL}/sales`]: [buildSale(CHANGED_BY_MARKO)] });
+    expect(await screen.findByTestId("sale-reserved")).toHaveTextContent(CHANGED_BY_MARKO_LINE);
   });
 
   it("lists interested customers", async () => {

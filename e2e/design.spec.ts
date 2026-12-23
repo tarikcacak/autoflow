@@ -1,9 +1,9 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 import { customer, ok } from "./helpers";
 
 // Measurements taken from the chosen mockup (docs/mockups/autoflow-final.html) at 1440 x 900.
 
-const box = async (page: import("@playwright/test").Page, selector: string) =>
+const box = async (page: import("./fixtures").Page, selector: string) =>
   (await page.locator(selector).first().boundingBox())!;
 
 test("the shell keeps the mockup's sizes: 16px root, 28/36px page padding, 38px nav items", async ({

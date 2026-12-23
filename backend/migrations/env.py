@@ -10,7 +10,7 @@ target_metadata = metadata
 
 def run_migrations_offline() -> None:
     context.configure(
-        url=f"sqlite:///{app_config.db_path()}",
+        url=context.config.get_main_option("sqlalchemy.url") or f"sqlite:///{app_config.db_path()}",
         target_metadata=target_metadata,
         literal_binds=True,
         render_as_batch=True,

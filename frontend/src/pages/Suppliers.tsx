@@ -5,6 +5,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { StageBadge } from "../components/Badge";
 import { Icon } from "../components/Icon";
 import { PageHeader } from "../components/Layout";
+import { RecordAuthors } from "../components/RecordAuthors";
 import { RecordForm, blankFrom, type FieldDef } from "../components/RecordForm";
 import { SimpleList } from "../components/SimpleList";
 import { Empty, ErrorBox, Loading } from "../components/States";
@@ -161,6 +162,7 @@ export function SupplierDetail() {
             <dt className="text-muted">{t("common.notes")}</dt>
             <dd>{s.notes ?? "—"}</dd>
           </dl>
+          <RecordAuthors record={s} className="mt-4" />
         </section>
         <section className="panel">
           <h2 className="panel-title">

@@ -2,6 +2,8 @@
 
 The AutoFlow MVP from `docs/changes/mvp/plan.md` is built (phases 0–8), and `npm test` passes.
 
+The `multi-user` change (sign-in, search across every record and the user menu) is built too, but **it hasn't run against Supabase or Render yet**. What is left to check is under "Multi-user: manual checks still to do".
+
 ## How to run it
 
 You need Node.js 24 or later, [uv](https://docs.astral.sh/uv/) and Google Chrome (Chrome is only used by the end-to-end tests). uv installs Python 3.12 by itself. `npm run check` also needs [gitleaks](https://github.com/gitleaks/gitleaks) (`brew install gitleaks`).
@@ -12,37 +14,43 @@ uv sync              # once
 npm run dev          # API on http://127.0.0.1:8000, app on http://127.0.0.1:5173
 ```
 
-Open http://127.0.0.1:5173. On the first start the database is new, so it is filled with sample data (about 34 cars, 8 suppliers, 15 customers, 12 leads, 3 shipments).
+Before the first start, copy `.env.example` to `.env` and fill in the four Supabase settings. If one is missing, the backend doesn't start and names it.
+
+Open http://127.0.0.1:5173 and sign in with an account from the Supabase project. **The database is the team's shared one.** The first start against a new database creates the tables and fills them with sample data (about 34 cars, 8 suppliers, 15 customers, 12 leads, 3 shipments).
+
+To try the app without Supabase, run `npm run dev:stand-in` instead. It uses the same two addresses and a temporary database that is deleted when it stops. Sign in as one of the made-up people in `e2e/auth-stand-in.ts`.
 
 | Command | What it does |
 |---------|--------------|
-| `npm run dev` | Starts the backend and the frontend together |
-| `npm test` | Runs all three suites (pytest, Vitest, Playwright with Chrome) even if one fails, prints a PASS/FAIL summary and exits non-zero if any test failed. Needs nothing else running, and never touches `data/` |
+| `npm run dev` | Starts the backend and the frontend together, on the Supabase project in `.env` |
+| `npm run dev:stand-in` | Starts them on a temporary database, with made-up people and a stand-in for Supabase Auth. Needs no settings and never contacts Supabase |
+| `npm test` | Runs all three suites (pytest, Vitest, Playwright with Chrome) even if one fails, prints a PASS/FAIL summary and exits non-zero if any test failed. Needs nothing else running, and never contacts Supabase |
 | `npm run check` | Runs every check even if one fails and prints a PASS/FAIL summary: Prettier, ESLint and tsc for the frontend, ruff format, ruff check and ty for the backend, complexity at most 15 per function, gitleaks, and `npm test` with at least 80% unit test coverage |
 | `npm run check:quick` | The same without the end-to-end tests |
 | `npm run format` | Fixes the formatting (Prettier for the frontend, ruff format for the backend) |
-| `npm run seed` | Resets the database to the sample data. **Refuses** if the database holds any real (non-sample) record |
-| `npm run seed -- --force` | Resets even when real data exists. Everything is replaced |
+| `npm run seed` | Resets the team's shared database to the sample data, and names the database host first. **Refuses** if the database holds any real (non-sample) record |
+| `npm run seed -- --force` | Resets even when real data exists. The whole team's records and files are replaced |
 | `npm run seed -- --empty` | A clean, empty database for real use (add `--force` if real data exists) |
-| `npm run backup` | Writes `backups/autoflow-YYYYMMDD-HHMMSS.zip` with the database and uploads |
+| `npm run backup` | Writes `backups/autoflow-YYYYMMDD-HHMMSS.zip` with every table (as a SQLite file) and every uploaded file, copied from Supabase |
 | `npm run build` | Builds the frontend into `frontend/dist`. The backend then also serves the app on http://127.0.0.1:8000 |
 
 ### Going live with real data
 
 1. `npm run backup`, then `npm run seed -- --empty`, or keep the sample data while learning and later use **Settings → Remove sample data** (your own records are kept).
 2. Run `npm run backup` at least weekly and copy the zip to another disk. Settings shows when the last backup was made.
-3. To restore, stop the app and unzip a backup so its `data/` folder replaces the current one.
+3. No command restores a backup into Supabase. The zip holds the records in `data/autoflow.db` (SQLite) and the files in `data/uploads/`.
 
 ### Where things live
 
-- `data/autoflow.db` (SQLite) and `data/uploads/{car_id}/` hold all company data. Both are gitignored. Set `AUTOFLOW_DATA_DIR` to use another folder.
+- The records are in Postgres on Supabase, in a schema of their own named `autoflow`. Never add that schema to "Exposed schemas" in Supabase's dashboard, because its data API would then reach the records.
+- The uploaded files are in the private bucket `autoflow-files`, and the accounts are in Supabase Auth. People are added in Supabase's dashboard.
 - Schema changes go through Alembic (`backend/migrations/`). The app runs migrations at start, so never drop and reseed real data.
 
-### Network access (spec concern 3)
+### Who can reach the app
 
-The backend listens on `127.0.0.1` only, so only the machine it runs on can reach it. There is no sign-in yet: opening it to the office network (changing `HOST` in `backend/app/config.py` and Vite's `server.host`) lets anyone on that network read and change everything. Do that only on a trusted network, until sign-in arrives with Supabase.
+Every route under `/api` needs a signed-in person. On a computer the backend listens on `127.0.0.1` only. On Render it listens where Render tells it to.
 
-Binding to `127.0.0.1` doesn't stop the browser: any website open in it can send requests to the app. So the app also answers only requests addressed to `127.0.0.1`, `localhost` or `::1`, and accepts changes only from pages on those hosts. When opening it to the office network, also add the machine's address or name, for example `AUTOFLOW_ALLOWED_HOSTS=192.168.1.20`. Other software on the same machine can still reach the app.
+The app answers only requests addressed to `127.0.0.1`, `localhost`, `::1` or its own Render address, and accepts changes only from pages on those hosts. `AUTOFLOW_ALLOWED_HOSTS` adds other names.
 
 ## Done
 
@@ -143,7 +151,55 @@ No Important findings. The two non-blocking ones are fixed, with tests in `backe
 
 ## Multi-user spec (2026-12-23)
 
-- `docs/spec.md` and the area files describe the product with sign-in, search across every record, the user menu, Supabase and Render, as it will be once the `multi-user` change is merged. New files: `docs/specs/sign-in.md` and `docs/specs/search.md`. Nothing is built yet, so until the merge the spec is ahead of the code.
+- `docs/spec.md` and the area files describe the product with sign-in, search across every record, the user menu, Supabase and Render, as it will be once the `multi-user` change is merged. New files: `docs/specs/sign-in.md` and `docs/specs/search.md`. All three phases are now built (see below).
+
+## Multi-user, phase 1: sign-in and the database (2026-12-23)
+
+- **Settings:** the app needs `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` and `SUPABASE_SECRET_KEY` (`.env.example`). The browser gets the project address and the publishable key from `GET /config.json`.
+- **Sign-in:** the backend checks each token against Supabase's public signing keys, for everything under `/api`. The sign-in screen takes the place of the page at the same address.
+- **Who did what:** every record carries who added it and who last changed it, and the pages show both. Photos and documents load with the sign-in token.
+- **Data:** Postgres on Supabase, with uploads in Supabase Storage. Seeding and backups work on those. `render.yaml` describes the Render service.
+- **End-to-end tests:** they sign in through a stand-in for Supabase Auth (`e2e/auth-stand-in.ts`) with its own signing key and two made-up people. `backend/tests/e2e_server.py` starts the real app against it on temporary SQLite and a temporary folder. The deployed app has no switch for this. Specs import `test` from `e2e/fixtures.ts`, where `page` and `request` are signed in as Ana, and `pageOf` and `requestOf` give another person's.
+
+## Multi-user, phase 2: search (2026-12-23)
+
+- **Header search:** the box on every page finds cars (dropped ones too), shipments, customers, suppliers and leads, grouped by type with the newest first, through `GET /search`. It replaces the old box, which found only cars.
+- **One matching rule:** `backend/app/matching.py` serves the header search and the searches on the list pages. It ignores case, including letters such as Š, Ö and Ñ, and treats `%` and `_` as plain characters.
+- **Leads:** `/leads?lead={id}` opens that lead's form, even when the lead isn't on the first page of the list.
+- **End-to-end tests:** new `e2e/search.spec.ts`. All 33 end-to-end tests pass.
+
+## Multi-user, phase 3: the user menu (2026-12-23)
+
+- **User menu:** a round button with the person's initials opens a menu with their name and email, the theme and **Sign out**. It replaces the light and dark button.
+- **Themes:** Light, Dark and System. System is the default and follows the device while the app is open. A light or dark choice saved before this change still counts.
+- **End-to-end tests:** new `e2e/user-menu.spec.ts`, which also takes over the theme test from `dashboard.spec.ts`. All 37 end-to-end tests pass.
+
+## Multi-user: final test results (2026-12-23)
+
+- **Full check:** `npm run check` passes on the finished code, with 460 backend, 570 frontend and 37 end-to-end tests. Unit test coverage is 96% for the backend and 99% for the frontend.
+- **On Postgres:** all 460 backend tests also pass on a throwaway Postgres 17 on this computer (`en_US.UTF-8`, since deleted). Tests that build their own database still use SQLite in that run.
+- **Speed:** no unit test takes a second. The slowest is 0.18 s in the backend and 0.58 s in the frontend.
+
+## Multi-user: manual checks still to do
+
+These need the real services, so they are left to the project's owner, and `npm run check` doesn't cover them. The first one comes before the rest.
+
+**Supabase**
+
+1. Create a secret key in the dashboard and add it to the settings as `SUPABASE_SECRET_KEY`. Without it the app doesn't start. Also check the rest of "Before phase 1" in `docs/changes/multi-user/plan.md`: public sign-ups off, two people added, ES256 signing keys, the private bucket `autoflow-files`, and the session pooler address.
+2. Start the app and sign in as two people. Each one's name shows on what they add and change, and an uploaded photo opens.
+3. Search for a word with Š, Ö or Ñ in the wrong case. On Postgres the search relies on the `und-x-icu` collation. In Supabase's SQL editor, `select lower('ŠÖÑ' collate "und-x-icu")` should give `šöñ`.
+4. With the publishable key and a signed-in person's token, ask Supabase's own API for a table and for a file. It must give back no records and no files. The `autoflow` schema must not be under "Exposed schemas".
+
+**Render**
+
+5. The build finds Node (`NODE_VERSION` is set in `render.yaml`). If Render's Python runtime has no Node, use a Dockerfile.
+6. `render.yaml` puts the service in Frankfurt. Check that the Supabase project is in the same region, because every query crosses the network.
+7. Sign in, upload a file, restart the service and open the file again.
+
+**Backup**
+
+8. `npm run backup` against Supabase gives a zip whose row and file counts match.
 
 ## Still open
 

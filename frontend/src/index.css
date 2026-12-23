@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-/* Dark mode is a class on <html>, set from the toggle or the system setting. */
+/* Dark mode is a class on <html>, set from the theme picked in the user menu or the device's setting. */
 @custom-variant dark (&:where(.dark, .dark *));
 
 /* Brand tokens from docs/BRAND.md and docs/mockups/brand.css (Mockup B). */

@@ -83,9 +83,21 @@ MESSAGES: dict[str, tuple[str, str]] = {
         "Prüfen Sie diesen Wert.",
         "Revise este valor.",
     ),
-    "AutoFlow only answers requests addressed to this machine.": (
-        "AutoFlow beantwortet nur Anfragen, die an diesen Rechner gerichtet sind.",
-        "AutoFlow solo responde a solicitudes dirigidas a este equipo.",
+    "AutoFlow only answers requests sent to its own address.": (
+        "AutoFlow beantwortet nur Anfragen, die an seine eigene Adresse gerichtet sind.",
+        "AutoFlow solo responde a solicitudes dirigidas a su propia dirección.",
+    ),
+    "Sign in to continue.": (
+        "Melden Sie sich an, um fortzufahren.",
+        "Inicie sesión para continuar.",
+    ),
+    "Your sign-in can't be checked right now. Try again in a moment.": (
+        "Ihre Anmeldung kann gerade nicht geprüft werden. Versuchen Sie es gleich noch einmal.",
+        "Ahora mismo no se puede comprobar su sesión. Inténtelo de nuevo en un momento.",
+    ),
+    "Someone else just saved the same thing. Reload the page and try again.": (
+        "Jemand anderes hat gerade dasselbe gespeichert. Laden Sie die Seite neu und versuchen Sie es erneut.",
+        "Otra persona acaba de guardar lo mismo. Vuelva a cargar la página e inténtelo de nuevo.",
     ),
     "Changes can only be made from AutoFlow itself.": (
         "Änderungen sind nur aus AutoFlow selbst möglich.",
@@ -322,9 +334,13 @@ MESSAGES: dict[str, tuple[str, str]] = {
         "Ese coche no está en este envío.",
     ),
     "Not in this shipment.": ("Nicht in dieser Sendung.", "No está en este envío."),
-    "The file is missing from the uploads folder.": (
-        "Die Datei fehlt im Upload-Ordner.",
-        "Falta el archivo en la carpeta de subidas.",
+    "The file is missing from the file storage.": (
+        "Die Datei fehlt im Dateispeicher.",
+        "Falta el archivo en el almacenamiento de archivos.",
+    ),
+    "The file storage can't be reached. Try again in a moment.": (
+        "Der Dateispeicher ist nicht erreichbar. Versuchen Sie es gleich noch einmal.",
+        "No se puede acceder al almacenamiento de archivos. Inténtelo de nuevo en un momento.",
     ),
     "This file type can't be uploaded.": (
         "Dieser Dateityp kann nicht hochgeladen werden.",

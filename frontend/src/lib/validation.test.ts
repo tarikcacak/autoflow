@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { addCarSchema, costSchema, fieldErrors, sellSchema } from "./validation";
 
 const car = {
@@ -97,5 +97,26 @@ describe("sell form", () => {
     expect(sellSchema.safeParse(sale).success).toBe(true);
     expect(fieldErrors(sellSchema.safeParse({ ...sale, sale_vat: "15000" })).sale_vat).toBeTruthy();
     expect(fieldErrors(sellSchema.safeParse({ ...sale, sold_on: "" })).sold_on).toBeTruthy();
+  });
+});
+
+describe("the latest year allowed", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+  });
+
+  const yearError = (year: string) => fieldErrors(addCarSchema.safeParse({ ...car, year })).year;
+
+  it.each([
+    ["America/New_York", "2026-12-31T23:30:00Z", 2026, "2028", "2029"],
+    ["Asia/Tokyo", "2026-12-31T16:00:00Z", 2027, "2027", "2028"],
+  ])("is one past the company's year on a device in %s", (...testCase) => {
+    const [timezone, now, deviceYear, latest, tooLate] = testCase;
+    vi.stubEnv("TZ", timezone);
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(now) });
+    expect(new Date().getFullYear()).toBe(deviceYear);
+    expect(yearError(latest)).toBeUndefined();
+    expect(yearError(tooLate)).toContain(latest);
   });
 });

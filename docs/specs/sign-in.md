@@ -44,7 +44,8 @@ Part of the [AutoFlow spec](../spec.md).
   - the person's name, with their email address beneath it when they have a display name;
   - **Theme**, with **Light**, **Dark** and **System** and a check mark on the current choice;
   - **Sign out**.
-- The menu works with the keyboard and closes with Escape. Picking a theme changes the page at once. What each theme does is in [design.md](design.md).
+- If the person's details can't be loaded, the button shows a people icon in place of the initials. The menu then leaves out the name and email, and **Theme** and **Sign out** still work.
+- The menu works with the keyboard and closes with Escape. Picking a theme changes the page at once and closes the menu. What each theme does is in [design.md](design.md).
 
 | English | German | Spanish |
 |---------|--------|---------|
@@ -82,7 +83,7 @@ Every table for the records listed above also has `created_by` and `updated_by`,
 ## API
 
 - Every request carries the sign-in token in the `Authorization` header. A missing, invalid or expired token gets `401` in the usual error format.
-- Each record in a response carries `created_by` and `updated_by`, each with the person's id and name, or empty for sample data. Sending either one in a request has no effect.
+- Each record in a response carries `created_by` and `updated_by`, each with the person's id and name, or empty for sample data, along with `created_at` and `updated_at`. Sending either one in a request has no effect.
 
 | Area | Endpoints |
 |------|-----------|

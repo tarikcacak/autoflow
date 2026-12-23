@@ -108,6 +108,7 @@ def upgrade() -> None:
             ["vin"],
             unique=True,
             sqlite_where=sa.text("status != 'dropped' AND vin IS NOT NULL"),
+            postgresql_where=sa.text("status != 'dropped' AND vin IS NOT NULL"),
         )
 
     op.create_table(
@@ -200,6 +201,7 @@ def upgrade() -> None:
             ["car_id"],
             unique=True,
             sqlite_where=sa.text("status != 'cancelled'"),
+            postgresql_where=sa.text("status != 'cancelled'"),
         )
 
     op.create_table(

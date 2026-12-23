@@ -1,34 +1,31 @@
 """Regression tests for the issues found in the review of mvp against main (see docs/STATUS.md)."""
 
+import sqlite3
 import zipfile
-from datetime import datetime
+from dataclasses import replace
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import func, select
+from sqlalchemy.exc import OperationalError
 
-from app import backup, db
+from app import backup, config, db, files
 from app.backup import make_backup
-from app.main import create_app
-from app.seed import run_seed
 from app.services import settings as settings_service
+from app.storage import LocalFileStore
+from tests.conftest import ANA, MADE_UP_SETTINGS, NOW, authorization, make_app
+from tests.seeding import seed_app, stored_files, use_made_up_services
 
-NOW = datetime(2026, 12, 21, 10, 0)
 PDF = ("contract.pdf", b"%PDF-1.4 a real contract", "application/pdf")
 
 
 @pytest.fixture
-def seeded(tmp_path):
-    d = tmp_path / "seeded"
-    run_seed(d, now=NOW)
-    app = create_app(data_dir=d, clock=lambda: NOW, seed_if_new=False)
-    with TestClient(app, base_url="http://127.0.0.1:8000") as c:
-        yield d, app, c
+def store(tmp_path):
+    return LocalFileStore(tmp_path / "files")
 
 
-def count(engine, table, *where):
-    with engine.connect() as conn:
-        return conn.execute(select(func.count()).select_from(table).where(*where)).scalar_one()
+@pytest.fixture
+def seeded(engine, store):
+    return seed_app(engine, store)
 
 
 def sample_car(client, stage="listed"):
@@ -39,7 +36,7 @@ def sample_car(client, stage="listed"):
 
 
 def test_remove_sample_data_keeps_a_sample_car_with_real_records(seeded):
-    d, app, c = seeded
+    c = seeded.client
     car = sample_car(c)
     buyer = c.post("/api/customers", json={"name": "Real Buyer"}).json()
     assert (
@@ -65,8 +62,7 @@ def test_remove_sample_data_keeps_a_sample_car_with_real_records(seeded):
         == 200
     )
     doc = c.post(f"/api/cars/{car['id']}/documents", files={"file": PDF}).json()
-    stored = d / "uploads" / str(car["id"])
-    assert len(list(stored.iterdir())) == 1
+    assert len(stored_files(seeded.store)) == 1
 
     assert c.post("/api/settings/remove-sample-data").status_code == 200
 
@@ -85,12 +81,12 @@ def test_remove_sample_data_keeps_a_sample_car_with_real_records(seeded):
     assert c.get(f"/api/documents/{doc['id']}/file").content == PDF[1]
     # The kept car's sample supplier is still there, and the rest of the sample data is gone.
     assert c.get(f"/api/suppliers/{kept['supplier_id']}").status_code == 200
-    assert count(app.state.engine, db.cars) == 1
+    assert seeded.count(db.cars) == 1
     assert c.get("/api/settings").json()["has_sample_data"] is False
 
 
 def test_remove_sample_data_still_removes_sample_cars_that_were_only_moved(seeded):
-    _, app, c = seeded
+    c = seeded.client
     car = sample_car(c)
     assert (
         c.post(f"/api/cars/{car['id']}/move", json={"to_stage": "reconditioning"}).status_code
@@ -98,7 +94,7 @@ def test_remove_sample_data_still_removes_sample_cars_that_were_only_moved(seede
     )
     c.post("/api/settings/remove-sample-data")
     assert c.get(f"/api/cars/{car['id']}").status_code == 404
-    assert count(app.state.engine, db.cars) == 0
+    assert seeded.count(db.cars) == 0
 
 
 # 2. Only this machine, and only AutoFlow's own pages, can use the API.
@@ -111,13 +107,13 @@ def test_requests_for_another_host_name_are_refused(client):
         assert client.get("/api/health", headers={"Host": host}).status_code == 200
 
 
-def test_extra_host_names_can_be_allowed(data_dir, clock, monkeypatch):
-    monkeypatch.setenv("AUTOFLOW_ALLOWED_HOSTS", "192.168.1.20, autoflow.office")
-    app = create_app(data_dir=data_dir, clock=clock, seed_if_new=False)
-    with TestClient(app, base_url="http://192.168.1.20:8000") as c:
-        assert c.get("/api/health").status_code == 200
-        assert c.get("/api/health", headers={"Host": "autoflow.office"}).status_code == 200
-        assert c.get("/api/health", headers={"Host": "evil.example"}).status_code == 400
+def test_extra_host_names_can_be_allowed(engine):
+    hosts = config.allowed_hosts({config.ALLOWED_HOSTS: "192.168.1.20, autoflow.office"})
+    app = make_app(engine, settings=replace(MADE_UP_SETTINGS, allowed_hosts=hosts))
+    c = TestClient(app, base_url="http://192.168.1.20:8000", headers=authorization(ANA))
+    assert c.get("/api/health").status_code == 200
+    assert c.get("/api/health", headers={"Host": "autoflow.office"}).status_code == 200
+    assert c.get("/api/health", headers={"Host": "evil.example"}).status_code == 400
 
 
 @pytest.mark.parametrize(
@@ -201,101 +197,104 @@ def test_editing_a_delivery_date_before_the_sale_is_refused(api, client):
 # 4. A backup is recorded only once it is written.
 
 
-def _last_backup(data_dir):
-    engine = db.make_engine(data_dir / "autoflow.db")
-    try:
-        with engine.connect() as conn:
-            return settings_service.get_value(conn, "last_backup_at")
-    finally:
-        engine.dispose()
+def _last_backup(engine):
+    with engine.connect() as conn:
+        return settings_service.get_value(conn, "last_backup_at")
+
+
+def _fail_with(error):
+    def fail(*_args, **_options):
+        raise error
+
+    return fail
 
 
 def test_a_failed_backup_is_not_recorded(seeded, tmp_path, monkeypatch):
-    d, _, _ = seeded
     out = tmp_path / "backups"
-
-    def disk_full(*args, **kwargs):
-        raise OSError(28, "No space left on device")
-
-    monkeypatch.setattr(backup.zipfile.ZipFile, "write", disk_full)
+    disk_full = OSError(28, "No space left on device")
+    monkeypatch.setattr(backup.zipfile.ZipFile, "write", _fail_with(disk_full))
     with pytest.raises(OSError):
-        make_backup(d, out, NOW)
-    assert _last_backup(d) is None
+        make_backup(seeded.engine, seeded.store, out, NOW)
+    assert _last_backup(seeded.engine) is None
     assert list(out.iterdir()) == []  # no half-written zip is left behind
 
 
 def test_a_finished_backup_is_recorded_in_the_app_and_in_the_zip(seeded, tmp_path):
-    d, _, _ = seeded
-    path = make_backup(d, tmp_path / "backups", NOW)
-    assert _last_backup(d) == "2026-12-21T10:00:00"
-    with zipfile.ZipFile(path) as zf:
-        zf.extract("data/autoflow.db", tmp_path / "unzipped")
-    assert _last_backup(tmp_path / "unzipped" / "data") == "2026-12-21T10:00:00"
+    made = make_backup(seeded.engine, seeded.store, tmp_path / "backups", NOW)
+    assert _last_backup(seeded.engine) == "2026-12-21T10:00:00"
+    with zipfile.ZipFile(made.path) as zf:
+        copy = db.make_engine(tmp_path / zf.extract("data/autoflow.db", tmp_path / "unzipped"))
+    assert _last_backup(copy) == "2026-12-21T10:00:00"
+    copy.dispose()
 
 
-def test_backup_command_reports_a_failure_plainly(seeded, monkeypatch, capsys):
-    monkeypatch.setattr(
-        backup, "make_backup", lambda: (_ for _ in ()).throw(OSError("No space left on device"))
-    )
+@pytest.mark.parametrize(
+    "error",
+    [
+        OSError("No space left on device"),
+        sqlite3.OperationalError("disk I/O error"),
+        OperationalError("SELECT name", {"name": "Real Buyer"}, Exception("connection lost")),
+    ],
+)
+def test_backup_command_reports_a_failure_plainly(seeded, monkeypatch, capsys, error):
+    use_made_up_services(monkeypatch, backup, seeded.engine, seeded.store)
+    monkeypatch.setattr(backup, "make_backup", _fail_with(error))
     assert backup.main() == 1
-    assert "The backup failed and nothing was recorded" in capsys.readouterr().err
+    printed = capsys.readouterr().err
+    reason = getattr(error, "orig", None) or error
+    assert f"The backup failed and nothing was recorded: {reason}" in printed
+    assert "Real Buyer" not in printed
 
 
 # 5. Files on disk follow the database: they change only when the database change is saved.
 
 
-def test_a_deleted_document_keeps_its_file_if_the_request_fails(api, client, data_dir, monkeypatch):
+def test_a_deleted_document_keeps_its_file_if_the_request_fails(app, api, client, monkeypatch):
     car = api.car()
     doc = api.ok(client.post(f"/api/cars/{car['id']}/documents", files={"file": PDF}), 201)
-    folder = data_dir / "uploads" / str(car["id"])
+    real_delete = files.delete_document
 
-    from app import files
-
-    real_file_path = files.file_path
-
-    def then_fail(conn, uploads, doc_id):
-        real_file_path(conn, uploads, doc_id)
-        conn.execute(db.documents.delete().where(db.documents.c.id == doc_id))
+    def then_fail(*args):
+        real_delete(*args)
         raise RuntimeError("the database write failed")
 
-    monkeypatch.setattr(files, "file_path", then_fail)
+    monkeypatch.setattr(files, "delete_document", then_fail)
     with pytest.raises(RuntimeError):
         client.delete(f"/api/documents/{doc['id']}")
-    monkeypatch.setattr(files, "file_path", real_file_path)
-    assert len(list(folder.iterdir())) == 1
+    monkeypatch.setattr(files, "delete_document", real_delete)
+    assert len(stored_files(app.state.file_store)) == 1
     assert client.get(f"/api/documents/{doc['id']}/file").content == PDF[1]
     # Deleting for real removes the file after the row is gone.
     assert client.delete(f"/api/documents/{doc['id']}").status_code == 204
-    assert list(folder.iterdir()) == []
+    assert stored_files(app.state.file_store) == []
 
 
-def test_a_failed_upload_leaves_no_file_behind(api, client, data_dir, monkeypatch):
+def test_a_failed_upload_leaves_no_file_behind(app, api, client, monkeypatch):
     car = api.car()
-    from app import files
-
     real_doc_out = files.doc_out
+    files_when_failing = []
 
-    def fail(d):
+    def fail(*_args):
+        files_when_failing.extend(stored_files(app.state.file_store))
         raise RuntimeError("the database write failed")
 
     monkeypatch.setattr(files, "doc_out", fail)
     with pytest.raises(RuntimeError):
         client.post(f"/api/cars/{car['id']}/documents", files={"file": PDF})
     monkeypatch.setattr(files, "doc_out", real_doc_out)
-    folder = data_dir / "uploads" / str(car["id"])
-    assert not folder.exists() or list(folder.iterdir()) == []
+    assert len(files_when_failing) == 1
+    assert stored_files(app.state.file_store) == []
     assert client.get(f"/api/cars/{car['id']}/documents").json() == []
 
 
 def test_removing_sample_data_keeps_files_if_the_request_fails(seeded, monkeypatch):
-    d, app, c = seeded
+    c = seeded.client
     car = sample_car(c)
     # Give a sample car a sample document, as if the seed had one.
     c.post(f"/api/cars/{car['id']}/documents", files={"file": PDF})
-    with app.state.engine.begin() as conn:
+    with seeded.engine.begin() as conn:
         conn.execute(db.documents.update().values(is_sample=True))
-    folder = d / "uploads" / str(car["id"])
-    assert len(list(folder.iterdir())) == 1
+    assert len(stored_files(seeded.store)) == 1
 
     from app.routes import settings as settings_route
 
@@ -306,19 +305,19 @@ def test_removing_sample_data_keeps_files_if_the_request_fails(seeded, monkeypat
     monkeypatch.setattr(settings_route.settings, "get_settings", fail)
     with pytest.raises(RuntimeError):
         c.post("/api/settings/remove-sample-data")
-    assert len(list(folder.iterdir())) == 1
-    assert count(app.state.engine, db.cars) > 30  # the rows came back too
+    assert len(stored_files(seeded.store)) == 1
+    assert seeded.count(db.cars) > 30  # the rows came back too
 
     monkeypatch.setattr(settings_route.settings, "get_settings", real_get_settings)
     assert c.post("/api/settings/remove-sample-data").status_code == 200
-    assert not folder.exists() or list(folder.iterdir()) == []
+    assert stored_files(seeded.store) == []
 
 
 # Second review: leads and shipments count as real work, and a backup reports exactly what happened.
 
 
 def test_a_real_lead_keeps_its_sample_car(seeded):
-    _, _, c = seeded
+    c = seeded.client
     car = sample_car(c)
     buyer = c.post("/api/customers", json={"name": "Real Lead"}).json()
     lead = c.post(
@@ -333,7 +332,7 @@ def test_a_real_lead_keeps_its_sample_car(seeded):
 
 
 def test_putting_a_sample_car_in_a_shipment_keeps_it(seeded):
-    _, _, c = seeded
+    c = seeded.client
     loose = next(
         x
         for x in c.get("/api/cars", params={"stage": "in_transit"}).json()["items"]
@@ -350,37 +349,26 @@ def test_putting_a_sample_car_in_a_shipment_keeps_it(seeded):
 
 
 def test_a_complete_backup_whose_time_cant_be_saved_says_so(seeded, tmp_path, monkeypatch, capsys):
-    from sqlalchemy.exc import OperationalError
-
-    d, _, _ = seeded
     real_record = backup._record_backup
+    locked = OperationalError("UPDATE settings", {}, Exception("database is locked"))
 
-    def locked_live_db(db_file, stamp):
-        if db_file == d / "autoflow.db":
-            raise OperationalError("UPDATE settings", {}, Exception("database is locked"))
-        real_record(db_file, stamp)
+    def locked_live_db(engine, stamp):
+        if engine is seeded.engine:
+            raise locked
+        real_record(engine, stamp)
 
     monkeypatch.setattr(backup, "_record_backup", locked_live_db)
     with pytest.raises(backup.BackupNotRecorded) as err:
-        make_backup(d, tmp_path / "backups", NOW)
-    assert err.value.path.exists()  # the zip is complete
-    assert _last_backup(d) is None
+        make_backup(seeded.engine, seeded.store, tmp_path / "backups", NOW)
+    assert err.value.backup.path.exists()  # the zip is complete
+    assert _last_backup(seeded.engine) is None
 
-    monkeypatch.setattr(backup.config, "data_dir", lambda: d)
-    monkeypatch.setattr(backup.config, "backup_dir", lambda: tmp_path / "backups2")
-    monkeypatch.setattr(backup, "datetime", type("T", (), {"now": staticmethod(lambda: NOW)}))
+    use_made_up_services(monkeypatch, backup, seeded.engine, seeded.store)
     assert backup.main() == 0
     out = capsys.readouterr()
     assert "Backup written to" in out.out and "Settings still shows the previous backup" in out.err
 
 
-def test_a_database_error_during_the_copy_is_reported_plainly(seeded, monkeypatch, capsys):
-    import sqlite3
-
-    monkeypatch.setattr(
-        backup,
-        "make_backup",
-        lambda: (_ for _ in ()).throw(sqlite3.OperationalError("disk I/O error")),
-    )
+def test_backup_command_names_missing_settings(capsys):
     assert backup.main() == 1
-    assert "The backup failed and nothing was recorded: disk I/O error" in capsys.readouterr().err
+    assert config.SUPABASE_SECRET_KEY in capsys.readouterr().err

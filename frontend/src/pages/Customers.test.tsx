@@ -1,6 +1,13 @@
 import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { buildCustomer, buildLead, eur, page } from "../test/builders";
+import {
+  CHANGED_BY_MARKO,
+  CHANGED_BY_MARKO_LINE,
+  buildCustomer,
+  buildLead,
+  eur,
+  page,
+} from "../test/builders";
 import { buildPurchase, buildSoldPurchase } from "../test/builders-records";
 import { apiError, mockApi, reply } from "../test/mock-api";
 import { renderWithApp } from "../test/render";
@@ -77,6 +84,12 @@ describe("Customer detail", () => {
     expect(screen.getByText("Sarajevo · +387 61 000 000 · amra@example.com")).toBeInTheDocument();
     expect(screen.getByText("No leads yet.")).toBeInTheDocument();
     expect(screen.getByText("Nothing bought yet.")).toBeInTheDocument();
+  });
+
+  it("shows who added and last changed the customer", async () => {
+    mockApi({ "GET /customers/1": buildCustomer(CHANGED_BY_MARKO) });
+    renderDetail();
+    expect(await screen.findByText(CHANGED_BY_MARKO_LINE)).toBeInTheDocument();
   });
 
   it("falls back to 'Customer' when there are no contact details", async () => {

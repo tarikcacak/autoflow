@@ -5,7 +5,8 @@ Part of the [AutoFlow spec](../spec.md).
 `npm test` runs all three suites, even when an earlier one fails, prints a PASS/FAIL summary per suite and exits non-zero if any test fails (`scripts/test-all.mjs`). It needs nothing else running, no internet connection and no secrets.
 
 - **No test touches Supabase**, with or without the settings in `.env`. The backend tests use SQLite databases and temporary folders of their own.
-- **Signing in under test:** the end-to-end tests, and any other script that drives the app in a browser to check it, sign in as made-up people through a stand-in for Supabase Auth that runs on the same machine. Nobody's real password is used. The stand-in is part of the tests, and the deployed app can't be switched to it.
+- **On Postgres, by hand:** with `AUTOFLOW_TEST_POSTGRES` set to a throwaway Postgres on the same machine (`postgresql+psycopg://user@127.0.0.1:port/db`), the backend tests that use the shared database fixture run on it. They drop its `autoflow` schema before every test, and refuse a database on any other machine. This is not part of `npm run check`.
+- **Signing in under test:** the end-to-end tests, and any other script that drives the app in a browser to check it, sign in as made-up people through a stand-in for Supabase Auth that runs on the same machine. Nobody's real password is used. The stand-in is part of the tests, and the deployed app can't be switched to it. `npm run dev:stand-in` starts the whole app against it, on a temporary database with the sample data.
 - **Every unit test runs in under a second** on a development computer, because CI is much slower.
 
 - **Backend (pytest):**

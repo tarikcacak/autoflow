@@ -1,6 +1,6 @@
 from fastapi import APIRouter
 
-from app.routes.deps import Conn, Now
+from app.routes.deps import Conn, CurrentStamp
 from app.schemas import CostIn, CostUpdate
 from app.services import costs
 
@@ -13,13 +13,13 @@ def list_costs(car_id: int, conn: Conn):
 
 
 @router.post("/cars/{car_id}/costs", status_code=201)
-def add_cost(car_id: int, body: CostIn, conn: Conn, now: Now):
-    return costs.add_cost(conn, car_id, body.data(), now)
+def add_cost(car_id: int, body: CostIn, conn: Conn, stamp: CurrentStamp):
+    return costs.add_cost(conn, car_id, body.data(), stamp)
 
 
 @router.patch("/costs/{cost_id}")
-def update_cost(cost_id: int, body: CostUpdate, conn: Conn, now: Now):
-    return costs.update_cost(conn, cost_id, body.data(), now)
+def update_cost(cost_id: int, body: CostUpdate, conn: Conn, stamp: CurrentStamp):
+    return costs.update_cost(conn, cost_id, body.data(), stamp)
 
 
 @router.delete("/costs/{cost_id}", status_code=204)

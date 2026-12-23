@@ -13,8 +13,6 @@ const PATHS: Record<string, string> = {
     '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
-  moon: '<path d="M20 14.5A8 8 0 119.5 4a6.5 6.5 0 0010.5 10.5z"/>',
-  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/>',
   lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/>',
   car: '<path d="M5 17H3.8a.8.8 0 01-.8-.8v-3.1a2 2 0 01.6-1.4L5.5 10l1.9-3.5A2 2 0 019.2 5.5h5.6a2 2 0 011.8 1L18.5 10l1.9 1.7a2 2 0 01.6 1.4v3.1a.8.8 0 01-.8.8H19M9.5 17h5M5.5 10h13M12 5.5V10"/><circle cx="7.25" cy="17" r="2.25"/><circle cx="16.75" cy="17" r="2.25"/>',
   pin: '<path d="M12 21s-7-6.2-7-11.5a7 7 0 0114 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',

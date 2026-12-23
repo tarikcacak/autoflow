@@ -1,6 +1,6 @@
 from fastapi import APIRouter
 
-from app.routes.deps import Conn, Now, Order, PageNo, PageSize
+from app.routes.deps import Conn, CurrentStamp, Now, Order, PageNo, PageSize
 from app.schemas import LeadIn
 from app.services import people
 
@@ -28,8 +28,8 @@ def list_(
 
 
 @router.post("/leads", status_code=201)
-def create(body: LeadIn, conn: Conn, now: Now):
-    return people.create_lead(conn, body.data(), now)
+def create(body: LeadIn, conn: Conn, stamp: CurrentStamp):
+    return people.create_lead(conn, body.data(), stamp)
 
 
 @router.get("/leads/{lead_id}")
@@ -38,8 +38,8 @@ def get(lead_id: int, conn: Conn, now: Now):
 
 
 @router.patch("/leads/{lead_id}")
-def update(lead_id: int, body: LeadIn, conn: Conn, now: Now):
-    return people.update_lead(conn, lead_id, body.data(), now)
+def update(lead_id: int, body: LeadIn, conn: Conn, stamp: CurrentStamp):
+    return people.update_lead(conn, lead_id, body.data(), stamp)
 
 
 @router.delete("/leads/{lead_id}", status_code=204)

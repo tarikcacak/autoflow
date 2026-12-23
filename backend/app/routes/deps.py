@@ -2,11 +2,15 @@
 
 from collections.abc import Callable, Iterator
 from datetime import datetime
-from pathlib import Path
 from typing import Annotated
 
 from fastapi import Depends, Query, Request
 from sqlalchemy.engine import Connection
+
+from app.auth import Identity
+from app.services import users
+from app.stamp import Stamp
+from app.storage import FileStore
 
 
 class FileOps:
@@ -47,13 +51,25 @@ def get_now(request: Request) -> datetime:
     return request.app.state.clock()
 
 
-def get_uploads(request: Request) -> Path:
-    return request.app.state.uploads
+def get_identity(request: Request) -> Identity:
+    return request.state.identity
+
+
+def get_file_store(request: Request) -> FileStore:
+    return request.app.state.file_store
 
 
 Conn = Annotated[Connection, Depends(get_conn, scope="function")]
 Now = Annotated[datetime, Depends(get_now)]
-Uploads = Annotated[Path, Depends(get_uploads)]
+CurrentIdentity = Annotated[Identity, Depends(get_identity)]
+Store = Annotated[FileStore, Depends(get_file_store)]
+
+
+def get_stamp(conn: Conn, now: Now, identity: CurrentIdentity) -> Stamp:
+    return Stamp(user_id=users.save_person(conn, identity, now)["id"], now=now)
+
+
+CurrentStamp = Annotated[Stamp, Depends(get_stamp)]
 
 
 def get_file_ops(request: Request, _conn: Conn) -> FileOps:

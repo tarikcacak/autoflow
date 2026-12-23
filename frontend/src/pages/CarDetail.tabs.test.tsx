@@ -1,9 +1,17 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { todayISO } from "../lib/forms";
-import { buildCost, buildDoc, buildFinancials, buildTimelineEvent, eur } from "../test/builders";
+import {
+  CHANGED_BY_MARKO,
+  CHANGED_BY_MARKO_LINE,
+  buildCost,
+  buildDoc,
+  buildFinancials,
+  buildTimelineEvent,
+  eur,
+} from "../test/builders";
 import { buildFile, CAR_URL, carDetailRoutes, carTabRoute } from "../test/builders-car";
-import { apiError, mockApi, reply } from "../test/mock-api";
+import { apiError, fileReply, mockApi, reply, TEST_OBJECT_URL } from "../test/mock-api";
 import { renderWithApp } from "../test/render";
 import { CarDetail } from "./CarDetail";
 
@@ -49,6 +57,22 @@ describe("Timeline tab", () => {
     );
     expect(events[1]).toHaveTextContent("Dropped");
     expect(within(events[1]).queryByRole("link")).not.toBeInTheDocument();
+  });
+
+  it("names the person of each event once, next to the time", async () => {
+    setup("timeline", {
+      [`GET ${CAR_URL}/timeline`]: [
+        buildTimelineEvent({ id: 1 }),
+        buildTimelineEvent({ id: 2, created_by: null, updated_by: null }),
+      ],
+    });
+    const [added, sample] = await screen.findAllByTestId("timeline-event");
+    expect(within(added).getAllByText(/Ana Kovač/)).toHaveLength(1);
+    expect(within(added).getByText("Ana Kovač").previousElementSibling).toHaveTextContent(
+      "20 Dec 2026",
+    );
+    expect(within(sample).getByText("Sample data")).toBeInTheDocument();
+    expect(screen.queryByTestId("record-authors")).not.toBeInTheDocument();
   });
 
   it("shows an error when the timeline can't be loaded", async () => {
@@ -129,6 +153,21 @@ describe("Costs tab", () => {
     await user.click(within(table).getByRole("button", { name: "Remove Transport cost" }));
     expect(await screen.findByText("Cost removed.")).toBeInTheDocument();
     expect(mock.callsTo("DELETE", "/costs/3")).toHaveLength(1);
+  });
+
+  it("shows who added and last changed each cost", async () => {
+    setup("costs", {
+      [`GET ${CAR_URL}/costs`]: [
+        buildCost({ id: 1, ...CHANGED_BY_MARKO }),
+        buildCost({ id: 2, created_by: null, updated_by: null }),
+      ],
+      [`GET ${CAR_URL}/financials`]: buildFinancials(),
+    });
+    const [, changed, sample] = within(await screen.findByTestId("costs-table")).getAllByRole(
+      "row",
+    );
+    expect(changed).toHaveTextContent(CHANGED_BY_MARKO_LINE);
+    expect(sample).toHaveTextContent("Added by Sample data, 20 Dec 2026");
   });
 
   it("shows a loss", async () => {
@@ -247,6 +286,8 @@ describe("Documents tab", () => {
       }),
       buildDoc({ id: 3, original_name: "report.pdf", size_bytes: 4096 }),
     ],
+    "GET /documents/1/file": fileReply("photo", "image/jpeg"),
+    "GET /documents/2/file": fileReply("invoice", "application/pdf"),
     "DELETE /documents/1": reply(NO_CONTENT),
     "DELETE /documents/2": reply(NO_CONTENT),
   };
@@ -267,12 +308,15 @@ describe("Documents tab", () => {
     const { user, mock } = setup("documents", withDocs);
     expect(await screen.findByRole("img", { name: "front.jpg" })).toHaveAttribute(
       "src",
-      "/api/documents/1/file",
+      TEST_OBJECT_URL,
     );
-    expect(screen.getByRole("link", { name: "invoice.pdf" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "front.jpg" })).toHaveAttribute(
       "href",
-      "/api/documents/2/file",
+      TEST_OBJECT_URL,
     );
+    expect(screen.getByRole("button", { name: "invoice.pdf" })).toBeInTheDocument();
+    expect(mock.callsTo("GET", "/documents/1/file")).toHaveLength(1);
+    expect(mock.callsTo("GET", "/documents/2/file")).toHaveLength(0);
     expect(screen.getByText("2 KB")).toBeInTheDocument();
     expect(screen.getByText("4 KB")).toBeInTheDocument();
 
@@ -281,6 +325,42 @@ describe("Documents tab", () => {
     await user.click(screen.getByRole("button", { name: "Remove invoice.pdf" }));
     await waitFor(() => expect(mock.callsTo("DELETE", "/documents/2")).toHaveLength(1));
     expect(mock.callsTo("DELETE", "/documents/1")).toHaveLength(1);
+  });
+
+  it("opens a document in a new tab", async () => {
+    const replace = vi.fn();
+    vi.spyOn(window, "open").mockReturnValue({ location: { replace } } as unknown as Window);
+    const { user, mock } = setup("documents", withDocs);
+    await user.click(await screen.findByRole("button", { name: "invoice.pdf" }));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith(TEST_OBJECT_URL));
+    expect(mock.callsTo("GET", "/documents/2/file")).toHaveLength(1);
+  });
+
+  it("says why a photo or document can't be loaded", async () => {
+    const missing = apiError(SERVER_ERROR, "The file is missing.");
+    vi.spyOn(window, "open").mockReturnValue(null);
+    const { user } = setup("documents", {
+      ...withDocs,
+      "GET /documents/1/file": missing,
+      "GET /documents/2/file": missing,
+    });
+    expect(await screen.findByText("The file is missing.")).toBeInTheDocument();
+    expect(screen.queryByRole("img", { name: "front.jpg" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "invoice.pdf" }));
+    expect(
+      await within(screen.getByRole("status")).findByText("The file is missing."),
+    ).toBeVisible();
+  });
+
+  it("shows who added and last changed each photo and document", async () => {
+    setup("documents", {
+      ...withDocs,
+      [`GET ${CAR_URL}/documents`]: [
+        buildDoc({ id: 1, kind: "photo", ...CHANGED_BY_MARKO }),
+        buildDoc({ id: 2, ...CHANGED_BY_MARKO }),
+      ],
+    });
+    expect(await screen.findAllByText(CHANGED_BY_MARKO_LINE)).toHaveLength(2);
   });
 
   it("uploads chosen files", async () => {

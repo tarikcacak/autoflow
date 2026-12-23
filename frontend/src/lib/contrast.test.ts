@@ -65,6 +65,7 @@ describe.each([
     ["green text on panel", "green-text", "panel"],
     ["primary button", "midnight", "sea-green"],
     ["info button and badge", "#ffffff", "cerulean-fill"],
+    ["user menu initials", "#ffffff", "cerulean-fill"],
     ["danger button", "#ffffff", "raspberry-fill"],
     ["stuck badge", "#ffffff", "raspberry-fill"],
     ["sidebar stuck count", "#ffffff", "raspberry-fill"],

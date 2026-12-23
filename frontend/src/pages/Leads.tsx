@@ -1,18 +1,59 @@
+import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { Icon } from "../components/Icon";
 import { PageHeader } from "../components/Layout";
 import { SimpleList } from "../components/SimpleList";
+import { ErrorBox } from "../components/States";
+import { translate } from "../i18n";
+import { api, ApiError } from "../lib/api";
 import { formatDate } from "../lib/format";
 import type { Lead } from "../lib/types";
 import { LEAD_STATUSES, LeadDialog, leadStatusLabel } from "./CarDetail";
+
+const LEAD_PARAM = "lead";
+const RECORD_ID = /^[1-9]\d*$/;
+const NOT_FOUND = 404;
+
+const isNotFound = (error: unknown) => error instanceof ApiError && error.status === NOT_FOUND;
+
+function useLeadInAddress() {
+  const [params, setParams] = useSearchParams();
+  const id = params.get(LEAD_PARAM) ?? "";
+  const isValid = RECORD_ID.test(id);
+  const { data, error, refetch } = useQuery({
+    queryKey: ["lead", id],
+    queryFn: () => api.get<Lead>(`/leads/${id}`),
+    enabled: isValid,
+    gcTime: 0,
+  });
+  const clear = () => {
+    if (!params.has(LEAD_PARAM)) return;
+    const rest = new URLSearchParams(params);
+    rest.delete(LEAD_PARAM);
+    setParams(rest, { replace: true });
+  };
+  if (id && !isValid) return { error: new Error(translate("leads.notFound", { id })), clear };
+  return {
+    lead: data,
+    error: data ? null : error,
+    retry: isNotFound(error) ? undefined : refetch,
+    clear,
+  };
+}
 
 export function Leads() {
   const { t } = useTranslation();
   const [status, setStatus] = useState("");
   const [overdue, setOverdue] = useState(false);
   const [editing, setEditing] = useState<Lead | "new" | null>(null);
+  const addressed = useLeadInAddress();
+  const shown = addressed.lead ?? editing;
+  const closeForm = () => {
+    setEditing(null);
+    addressed.clear();
+  };
   return (
     <>
       <PageHeader
@@ -25,6 +66,7 @@ export function Leads() {
           </button>
         }
       />
+      {addressed.error && <ErrorBox error={addressed.error} retry={addressed.retry} />}
       <SimpleList<Lead>
         path="/leads"
         searchLabel={t("leads.searchPlaceholder")}
@@ -119,10 +161,11 @@ export function Leads() {
           },
         ]}
       />
-      {editing && (
+      {shown && (
         <LeadDialog
-          lead={editing === "new" ? undefined : editing}
-          onClose={() => setEditing(null)}
+          key={shown === "new" ? shown : shown.id}
+          lead={shown === "new" ? undefined : shown}
+          onClose={closeForm}
         />
       )}
     </>

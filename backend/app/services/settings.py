@@ -1,15 +1,15 @@
 """Settings: stuck limits per stage, the last USD rate and the last backup time."""
 
-from datetime import datetime
-
 from sqlalchemy import or_, select
 from sqlalchemy.engine import Connection
 
 from app import db
+from app.clock import company_now
 from app.errors import Invalid
 from app.i18n import stage_label, t
 from app.money import BAM_PER_EUR, BAM_RATE
 from app.stages import DEFAULT_STAGE_LIMITS, STAGE_KEYS
+from app.storage import stored_path
 
 
 def get_value(conn: Connection, key: str, default=None):
@@ -18,7 +18,7 @@ def get_value(conn: Connection, key: str, default=None):
 
 
 def set_value(conn: Connection, key: str, value) -> None:
-    now = datetime.now()
+    now = company_now()
     exists = conn.execute(select(db.settings.c.id).where(db.settings.c.key == key)).first()
     if exists:
         conn.execute(
@@ -110,7 +110,8 @@ def remove_sample_data(conn: Connection) -> dict:
     A sample car with real work on it (a cost, a document, a sale or a lead, or a place in a shipment) is kept
     as a real car, with its history.
     Sample suppliers, customers or shipments that real records still use are kept.
-    Returns the uploaded file names that should be removed from disk once the change is saved.
+    Who added and last changed what is kept stays as it was.
+    Returns the paths of the uploaded files to remove from the file store once the change is saved.
     """
     sample_car_ids = [
         r[0] for r in conn.execute(select(db.cars.c.id).where(db.cars.c.is_sample.is_(True)))
@@ -118,7 +119,7 @@ def remove_sample_data(conn: Connection) -> dict:
     kept_cars = _adopt_worked_on_cars(conn, sample_car_ids)
     sample_car_ids = [i for i in sample_car_ids if i not in kept_cars]
     stored = [
-        (r.car_id, r.stored_name)
+        stored_path(r.car_id, r.stored_name)
         for r in conn.execute(
             select(db.documents.c.car_id, db.documents.c.stored_name).where(
                 or_(db.documents.c.is_sample.is_(True), db.documents.c.car_id.in_(sample_car_ids))

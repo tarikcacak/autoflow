@@ -2,6 +2,19 @@ export type Currency = "EUR" | "BAM" | "USD";
 export type Money = { cents: number; currency: Currency };
 export type MoneyIn = Money & { rate?: string | null };
 
+export type Person = { id: number; name: string };
+
+export type Authorship = {
+  created_by: Person | null;
+  updated_by: Person | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type Me = { id: number; name: string | null; email: string; initials: string };
+
+export type AppConfig = { supabase_url: string; supabase_publishable_key: string };
+
 export type StageKey =
   | "sourcing"
   | "purchased"
@@ -65,7 +78,7 @@ export type BoardPhase = {
 };
 export type Board = { phases: BoardPhase[]; stages: BoardStage[] };
 
-export type Car = {
+export type Car = Authorship & {
   id: number;
   vin: string | null;
   make: string;
@@ -98,7 +111,7 @@ export type Car = {
 
 export type Page<T> = { items: T[]; total: number };
 
-export type TimelineEvent = {
+export type TimelineEvent = Authorship & {
   id: number;
   at: string;
   kind: "move" | "cancel" | "drop" | "restore";
@@ -110,7 +123,7 @@ export type TimelineEvent = {
   shipment: { id: number; reference: string } | null;
 };
 
-export type Cost = {
+export type Cost = Authorship & {
   id: number;
   car_id: number;
   category: string;
@@ -134,7 +147,7 @@ export type Financials = {
   margin: string | null;
 };
 
-export type Sale = {
+export type Sale = Authorship & {
   id: number;
   car_id: number;
   customer: { id: number; name: string } | null;
@@ -151,18 +164,17 @@ export type Sale = {
   notes: string | null;
 };
 
-export type Doc = {
+export type Doc = Authorship & {
   id: number;
   car_id: number;
   kind: "photo" | "document";
   original_name: string;
   content_type: string;
   size_bytes: number;
-  created_at: string;
   url: string;
 };
 
-export type Lead = {
+export type Lead = Authorship & {
   id: number;
   customer: { id: number; name: string };
   car: { id: number; label: string } | null;
@@ -191,7 +203,7 @@ export type Dashboard = {
   follow_ups: Lead[];
 };
 
-export type Supplier = {
+export type Supplier = Authorship & {
   id: number;
   name: string;
   kind: string;
@@ -213,7 +225,7 @@ export type Supplier = {
   }[];
 };
 
-export type Customer = {
+export type Customer = Authorship & {
   id: number;
   name: string;
   phone: string | null;
@@ -235,7 +247,7 @@ export type Customer = {
   }[];
 };
 
-export type Shipment = {
+export type Shipment = Authorship & {
   id: number;
   reference: string;
   mode: "truck" | "container";
@@ -261,6 +273,26 @@ export type Shipment = {
     stage_label: string;
     location: string | null;
   }[];
+};
+
+export type SearchCar = Pick<
+  Car,
+  "id" | "make" | "model" | "year" | "vin" | "status" | "stage" | "stage_label"
+>;
+export type SearchShipment = Pick<
+  Shipment,
+  "id" | "reference" | "carrier" | "stage" | "stage_label"
+>;
+export type SearchCustomer = Pick<Customer, "id" | "name" | "phone" | "email">;
+export type SearchSupplier = Pick<Supplier, "id" | "name" | "phone" | "email">;
+export type SearchLead = Pick<Lead, "id" | "customer" | "car" | "status">;
+
+export type SearchResults = {
+  cars: SearchCar[];
+  shipments: SearchShipment[];
+  customers: SearchCustomer[];
+  suppliers: SearchSupplier[];
+  leads: SearchLead[];
 };
 
 export type Settings = {

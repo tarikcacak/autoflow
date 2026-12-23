@@ -1,7 +1,10 @@
 import { z } from "zod";
 import { translateMessage } from "../i18n";
 import { formatNumber } from "./format";
+import { todayISO } from "./forms";
 import { normalizeRate, parseAmount } from "./money";
+
+const ISO_YEAR_LENGTH = 4;
 
 export const VIN_RE = /^[A-HJ-NPR-Z0-9]{17}$/;
 
@@ -12,16 +15,15 @@ export const vinField = z
     message: "validation.vin",
   });
 
-const thisYear = new Date().getFullYear();
 export const MIN_YEAR = 1950;
-export const MAX_YEAR = thisYear + 1;
+export const maxYear = (): number => Number(todayISO().slice(0, ISO_YEAR_LENGTH)) + 1;
 const AMOUNT_EXAMPLE = 12500;
 
 export const yearField = z
   .string()
   .trim()
   .refine(
-    (v) => v === "" || (/^\d{4}$/.test(v) && Number(v) >= MIN_YEAR && Number(v) <= MAX_YEAR),
+    (v) => v === "" || (/^\d{4}$/.test(v) && Number(v) >= MIN_YEAR && Number(v) <= maxYear()),
     { message: "validation.year" },
   );
 
@@ -140,7 +142,7 @@ export type SellForm = z.input<typeof sellSchema>;
 
 export const messageValues = () => ({
   min: MIN_YEAR,
-  max: MAX_YEAR,
+  max: maxYear(),
   example: formatNumber(AMOUNT_EXAMPLE, 2),
 });
 

@@ -3,15 +3,23 @@ This project will use the following high level technical stack:
 1. Node.js 26, the current LTS (24 or later works) / TypeScript for the frontend, using React and Vite, in `frontend/`
 2. Python 3.12 for the backend using uv, with FastAPI, in `backend/`, with `pyproject.toml` and `uv.lock` at the repo root
 
-The frontend gets its data from the backend's JSON API. The backend keeps the data in a local SQLite database file, using SQLAlchemy Core with no raw SQL, and fills it with the sample data when the database is new.
+The frontend gets its data from the backend's JSON API. The backend keeps the data in Postgres on Supabase, using SQLAlchemy Core with no raw SQL, and fills it with the sample data when the database is new. Uploaded files are in a private Supabase Storage bucket.
 
 Prefer popular, well-supported libraries to custom code, such as for the data tables, the charts and the drag-and-drop pipeline. Don't hand-roll what a mature library does well.
 
-For now it runs locally. Later, Supabase will provide sign-in and the database, and the app will be deployed to Render.
+Supabase provides sign-in, the database and the file storage, and the app is hosted on Render. It runs on a computer too, with the settings from `.env`. The libraries for this are:
+
+- `psycopg`: the Postgres driver SQLAlchemy uses
+- `pyjwt`: checks the signature on each sign-in token
+- `httpx2`: calls Supabase Storage
+- `python-dotenv`: reads `.env`
+- `tzdata`: the company's timezone on Windows
+- `@supabase/auth-js`: sign-in, saved sessions and renewal in the browser
 
 Commands are npm scripts in a `package.json` at the repo root, with `frontend/` as an npm workspace, so they work the same on Mac, Linux and Windows:
 
-- `npm run dev` starts the backend and the frontend together
+- `npm run dev` starts the backend and the frontend together, on the Supabase settings in `.env`
+- `npm run dev:stand-in` starts them on a temporary database with made-up people, for checking the app in a browser without Supabase
 - `npm test` runs all the tests and fails if any test fails or unit test coverage is below 80%
 - `npm run check` runs the formatters, linters, type checkers, gitleaks and `npm test`; `npm run check:quick` skips the end-to-end tests
 - `npm run format` fixes the formatting
@@ -29,6 +37,6 @@ Testing will cover:
 
 1. Unit tests for the frontend, using Vitest
 2. Unit tests for the backend, using pytest
-3. End-to-end tests of the whole app in a browser, in `e2e/`, using Playwright Test (`@playwright/test`) with the installed Google Chrome. They start the app themselves, so `npm test` needs nothing else running.
+3. End-to-end tests of the whole app in a browser, in `e2e/`, using Playwright Test (`@playwright/test`) with the installed Google Chrome. They start the app themselves, along with a stand-in for Supabase Auth, so `npm test` needs nothing else running.
 
-The tests use a database of their own, so running them never changes your data.
+The tests use SQLite databases and folders of their own and never contact Supabase, so running them never changes your data. `AUTOFLOW_TEST_POSTGRES` runs the backend tests on a throwaway Postgres instead (see `docs/specs/testing.md`).

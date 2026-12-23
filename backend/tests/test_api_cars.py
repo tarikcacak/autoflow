@@ -1,5 +1,7 @@
 """Cars: VIN rules, the add-car form, list filters, sorting and paging, and the error format."""
 
+import pytest
+
 
 def test_add_car_with_purchase_cost_in_six_fields(api, client):
     sup = api.supplier()["id"]
@@ -87,6 +89,24 @@ def test_list_search_filters_sort_and_paging(api, client):
     assert r.status_code == 422 and r.json()["error"]["code"] == "invalid"
 
 
+@pytest.mark.parametrize(
+    ("filters", "found"),
+    [
+        ({"make": "šKODA"}, True),
+        ({"make": "Škod"}, False),
+        ({"make": "Škod_"}, False),
+        ({"make": "%"}, False),
+        ({"location": "ČAPLJINA 100%"}, True),
+        ({"location": "yard"}, True),
+        ({"location": "1_0"}, False),
+        ({"location": "%yard%"}, False),
+    ],
+)
+def test_make_and_location_filters_ignore_case_and_take_text_as_typed(api, client, filters, found):
+    api.car(make="Škoda", location="Čapljina 100% yard")
+    assert api.ok(client.get("/api/cars", params=filters))["total"] == int(found)
+
+
 def test_not_found_uses_error_format(client):
     r = client.get("/api/cars/999")
     assert r.status_code == 404
@@ -141,7 +161,7 @@ def test_people_crud_and_delete_guards(api, client):
     assert client.delete(f"/api/customers/{cust['id']}").status_code == 204
 
 
-def test_documents_upload_and_limits(api, client, app):
+def test_documents_upload_and_limits(api, client, data_dir):
     car = api.car()
     png = b"\x89PNG\r\n\x1a\n" + b"0" * 100
     doc = api.ok(
@@ -151,7 +171,7 @@ def test_documents_upload_and_limits(api, client, app):
         201,
     )
     assert doc["kind"] == "photo"
-    stored = list((app.state.uploads / str(car["id"])).iterdir())
+    stored = list((data_dir / "uploads" / str(car["id"])).iterdir())
     assert len(stored) == 1 and stored[0].name != "front.png"
     r = client.get(doc["url"])
     assert r.status_code == 200 and r.content == png
