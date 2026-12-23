@@ -302,6 +302,9 @@ function Overview({ car }: { car: Car }) {
   const suppliers = useSupplierOptions();
   const [formError, setFormError] = useState<string | null>(null);
   const values = overviewValues(car);
+  // The saved supplier needs an option before the list arrives, or the browser shows "No supplier".
+  const savedSupplier = car.supplier_id ? [{ id: car.supplier_id, name: car.supplier_name }] : [];
+  const supplierOptions = suppliers.data ?? savedSupplier;
   const {
     register,
     handleSubmit,
@@ -347,7 +350,7 @@ function Overview({ car }: { car: Car }) {
             {(id) => (
               <select id={id} className="input" {...register("supplier_id")}>
                 <option value="">{t("overview.noSupplier")}</option>
-                {suppliers.data?.map((s) => (
+                {supplierOptions.map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.name}
                   </option>

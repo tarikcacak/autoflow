@@ -201,7 +201,13 @@ These need the real services, so they are left to the project's owner, and `npm 
 
 8. `npm run backup` against Supabase gives a zip whose row and file counts match.
 
+## Fixed after the UI check
+
+- A car's Overview could show "No supplier" for a car that has one, when the car loaded before the supplier list. Only the display was wrong: saving kept the supplier.
+
 ## Still open
+
+- From the same check: the page header wraps at 1280 px on several pages, and on a phone the Costs, Leads and Inventory tables push key columns off screen.
 
 - Spec concern 6: the accountant should check one sample month of profit before "profit trusted" counts as met. VAT amounts are typed in, and the app does not calculate VAT.
 - Automatic off-site backup is not part of the MVP.

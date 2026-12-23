@@ -112,7 +112,7 @@ export function mockApi(routes: Record<string, MockHandler | unknown>) {
         }),
       );
     }
-    return toResponse(typeof route === "function" ? (route as MockHandler)(call) : route);
+    return toResponse(typeof route === "function" ? await (route as MockHandler)(call) : route);
   });
   vi.stubGlobal("fetch", fetchMock);
   return {
