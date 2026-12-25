@@ -13,6 +13,10 @@ export type Authorship = {
 
 export type Me = { id: number; name: string | null; email: string; initials: string };
 
+export type CopilotMessage = { role: "user" | "assistant"; content: string };
+
+export type CopilotAnswer = { answer: string };
+
 export type AppConfig = { supabase_url: string; supabase_publishable_key: string };
 
 export type StageKey =

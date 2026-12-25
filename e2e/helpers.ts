@@ -85,7 +85,9 @@ export async function openCar(page: Page, id: number, tab?: string) {
 export const signInButton = (page: Page) => page.getByRole("button", { name: "Sign in" });
 
 export async function fillSignIn(page: Page, email: string, password: string) {
-  await page.getByLabel("Email").fill(email);
+  const emailBox = page.getByLabel("Email");
+  await expect(emailBox).toBeFocused();
+  await emailBox.fill(email);
   await page.getByLabel("Password").fill(password);
   await signInButton(page).click();
 }

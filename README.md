@@ -41,6 +41,10 @@ The header search finds cars, shipments, customers, suppliers and leads from any
 
 ![Search results grouped by type](docs/screenshots/search.png)
 
+### Copilot
+
+The chat button in the header answers questions such as "Which stage is the RAV4 in?" or "How do I reserve a car?", in English, German or Spanish. It looks the answer up in the records, changes nothing, and never uses contact details or notes.
+
 ### More screens
 
 | Car timeline | Shipment |
@@ -151,20 +155,22 @@ flowchart LR
         db[("Postgres<br/>records")]
         storage[("Private storage bucket<br/>photos and documents")]
     end
+    openrouter["OpenRouter<br/>AI model for the copilot"]
     browser -->|sign in| auth
     browser -->|"requests with a sign-in token"| api
     api -->|check token signature| auth
     api -->|SQLAlchemy Core| db
     api -->|uploads and downloads| storage
+    api -->|"copilot questions, without<br/>contact details or notes"| openrouter
 ```
 
 Only the backend reaches the records and files. Each request runs in one transaction, so a move, a sale or a shipment move is saved completely or not at all.
 
 | Part | Built with |
 |---|---|
-| Frontend | TypeScript, React, Vite, Tailwind CSS, TanStack Query and Table, React Hook Form, Zod, dnd-kit, Recharts, Radix UI, i18next |
+| Frontend | TypeScript, React, Vite, Tailwind CSS, TanStack Query and Table, React Hook Form, Zod, dnd-kit, Recharts, Radix UI, react-markdown, i18next |
 | Backend | Python 3.12, FastAPI, Pydantic, SQLAlchemy Core, Alembic, uv |
-| Services | Supabase (Auth, Postgres, Storage), Render |
+| Services | Supabase (Auth, Postgres, Storage), Render, OpenRouter |
 | Tests and checks | pytest, Vitest, Playwright, Ruff, ty, ESLint, Prettier, gitleaks |
 
 ```text
@@ -217,7 +223,7 @@ Open http://127.0.0.1:5173 and sign in as a made-up person:
 | `ana.kovac@autoflow.example` | `made-up-for-ana` |
 | `marko.ilic@autoflow.example` | `made-up-for-marko` |
 
-This uses a temporary database filled with sample data, which is deleted when you stop it.
+This uses a temporary database filled with sample data, which is deleted when you stop it. The copilot gives a few set answers there and doesn't contact OpenRouter.
 
 ### Run it on Supabase
 
@@ -230,6 +236,8 @@ This uses a temporary database filled with sample data, which is deleted when yo
    | `SUPABASE_URL` | The project's address |
    | `SUPABASE_PUBLISHABLE_KEY` | The key the browser signs in with |
    | `SUPABASE_SECRET_KEY` | The backend's key for uploaded files. Keep it private |
+   | `OPENROUTER_API_KEY` | Optional. The backend's key for the copilot. Keep it private, and give it a spending limit |
+   | `OPENROUTER_MODEL` | Optional. The model that answers, such as `anthropic/claude-sonnet-5.6` |
 
 3. Run `npm run dev` and open http://127.0.0.1:5173.
 
@@ -265,11 +273,11 @@ flowchart LR
     test --> e2e["End to end<br/>Playwright + Chrome"]
 ```
 
-The tests use their own temporary data and never contact Supabase. Unit test coverage must be at least 80% for both the backend and the frontend. GitHub Actions runs the same checks on every push.
+The tests use their own temporary data and never contact Supabase or OpenRouter. Unit test coverage must be at least 80% for both the backend and the frontend. GitHub Actions runs the same checks on every push.
 
 ## Deployment
 
-`render.yaml` describes one Render web service that serves both the API and the built frontend. Enter the four Supabase settings on the service's Environment page. Database migrations run when the service starts.
+`render.yaml` describes one Render web service that serves both the API and the built frontend. Enter the four Supabase settings and the two OpenRouter settings on the service's Environment page. Database migrations run when the service starts.
 
 On Render's free plan the service sleeps when nobody uses it, so the first page can then take about a minute.
 

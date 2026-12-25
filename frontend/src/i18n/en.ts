@@ -82,6 +82,16 @@ export const en = {
     system: "System",
     signOut: "Sign out",
   },
+  copilot: {
+    title: "Copilot",
+    newChat: "New chat",
+    empty: "Ask about a car, a deal or how to do something.",
+    question: "Your question",
+    send: "Send",
+    waiting: "Looking for the answer…",
+    unavailable: "The copilot can't be reached. Try again in a moment.",
+    notSetUp: "The copilot isn't set up. Ask the person who manages AutoFlow.",
+  },
   authorship: {
     added: "Added by {{name}}, {{date}}",
     changed: "Last changed by {{name}}, {{date}}",

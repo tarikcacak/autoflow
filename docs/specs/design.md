@@ -14,7 +14,7 @@ The layout follows **Mockup B, "Phases"** (`docs/mockups/autoflow-final.html`). 
 
 - **Brand mark:** at the top of the sidebar, a car icon in a 32 px Sea Green rounded square (9 px radius) with a Midnight line icon, followed by the word **AutoFlow** in Instrument Sans 700. There is no letter mark and no gradient.
 - **Sidebar** on the left with: Dashboard, Inventory, Pipeline, Shipments, Customers, Leads, Suppliers and, at the bottom, Settings. The Dashboard item carries a Raspberry badge with the number of stuck cars. On phones the sidebar collapses into a top bar with a menu button.
-- **Page header:** the page title and a one-line summary on the left. On the right are the search across every record (see [search.md](search.md)), the language picker, the user menu under the person's initials (see [sign-in.md](sign-in.md)), the copilot button (see [copilot.md](copilot.md)) and **Add car**.
+- **Page header:** the page title and a one-line summary on the left. On the right are the search across every record (see [search.md](search.md)), the language picker, the user menu under the person's initials (see [sign-in.md](sign-in.md)), the copilot button (see [copilot.md](copilot.md)) and **Add car**. At 1280 px the search box shrinks so that the header of every main page stays on one row in every language. A shipment's page has more buttons and can take two.
 - The content area holds panels.
 - **Signed out**, there is no sidebar or page header, only the sign-in screen (see [sign-in.md](sign-in.md)).
 

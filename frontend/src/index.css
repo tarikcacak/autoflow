@@ -387,9 +387,47 @@ p {
   select.input {
     appearance: auto;
   }
+  .page-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+  }
   .page-title {
     flex: 1 1 0;
     min-width: min(100%, 18rem);
+  }
+  .global-search {
+    position: relative;
+    order: 9999;
+    width: 100%;
+  }
+  @media (width >= 40rem) {
+    .global-search {
+      order: 0;
+      width: 300px;
+    }
+  }
+  @media (width >= 48rem) {
+    .page-header {
+      gap: 14px;
+    }
+  }
+  @media (width >= 64rem) {
+    .global-search {
+      width: 340px;
+    }
+  }
+  @media (width >= 80rem) {
+    .page-title {
+      flex: 1 1 11rem;
+      min-width: 11rem;
+    }
+    .global-search {
+      flex: 2 1 9rem;
+      min-width: 9rem;
+      max-width: 340px;
+    }
   }
 
   /* A drawn chevron, so the arrow sits inside the box with the same 12px inset as the text. */
@@ -592,6 +630,75 @@ p {
   .menu-item[data-disabled] {
     opacity: 0.45;
     cursor: default;
+  }
+
+  .copilot-button {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 38px;
+    height: 38px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--panel);
+    color: var(--ink);
+    box-shadow: var(--shadow);
+    cursor: pointer;
+  }
+  .copilot {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    width: 400px;
+    height: min(560px, var(--radix-popover-content-available-height));
+    padding: 16px;
+  }
+  .copilot-messages {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .copilot-question,
+  .copilot-answer {
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+  }
+  .copilot-question {
+    align-self: flex-end;
+    max-width: 85%;
+    padding: 8px 12px;
+    border-radius: 12px;
+    background: var(--shipping-tint);
+    white-space: pre-wrap;
+  }
+  .copilot-answer {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .copilot-answer :is(ul, ol) {
+    padding-left: 20px;
+  }
+  .copilot-answer ul {
+    list-style: disc;
+  }
+  .copilot-answer ol {
+    list-style: decimal;
+  }
+  @media (width < 48rem) {
+    [data-radix-popper-content-wrapper]:has(> .copilot) {
+      inset: 0 !important;
+      transform: none !important;
+    }
+    .copilot {
+      width: 100vw;
+      height: 100dvh;
+      border-radius: 0;
+    }
   }
 
   .toast {

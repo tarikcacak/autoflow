@@ -14,7 +14,7 @@ uv sync              # once
 npm run dev          # API on http://127.0.0.1:8000, app on http://127.0.0.1:5173
 ```
 
-Before the first start, copy `.env.example` to `.env` and fill in the four Supabase settings. If one is missing, the backend doesn't start and names it.
+Before the first start, copy `.env.example` to `.env` and fill in the four Supabase settings. If one is missing, the backend doesn't start and names it. The two OpenRouter settings are optional: without them only the copilot doesn't work.
 
 Open http://127.0.0.1:5173 and sign in with an account from the Supabase project. **The database is the team's shared one.** The first start against a new database creates the tables and fills them with sample data (about 34 cars, 8 suppliers, 15 customers, 12 leads, 3 shipments).
 
@@ -215,9 +215,26 @@ These need the real services, so they are left to the project's owner, and `npm 
 
 - Added `README.md`, with diagrams and screenshots. The screenshots in `docs/screenshots/` were taken with `npm run dev:stand-in`, so they show only sample data.
 
+## Copilot (2026-12-25)
+
+- **The chat:** a button in the header opens a chat that answers questions about using AutoFlow and about its records, in all three languages. It changes nothing and isn't stored.
+- **Backend:** `POST /copilot` runs the loop between the model and seven read-only lookups (`services/copilot.py`, `services/copilot_lookups.py`). Each lookup returns an explicit list of fields, so contact details, notes and other free text stay out. `openrouter.py` sends every request with the rules against storing and training.
+- **The guide:** `backend/app/copilot_guide/` holds how to use the app in each language. A test checks that every button it names exists.
+- **Header:** the search box shrinks at 1280 px, so the header of every main page stays on one row in every language. A shipment's page, which has more buttons, still takes two.
+- **Trying it without a key:** with `npm run dev:stand-in` the copilot gives set answers. Ask "Which stage is the RAV4 Hybrid in?" or "How do I add a car?", or put `[fail once]` in a question to see a failure.
+- **Tests:** 559 backend, 603 frontend and 49 end-to-end tests pass. Unit test coverage is 97% for the backend and 99% for the frontend. The copilot's backend tests also pass on a throwaway Postgres. `npm run check` passes.
+
+## Copilot: manual checks still to do
+
+These need a real OpenRouter key, so they are left to the project's owner. No test proves what the real model says.
+
+1. Create an OpenRouter key with a spending limit and turn on "ZDR only" in its privacy settings. Put `OPENROUTER_API_KEY` and `OPENROUTER_MODEL` in `.env`.
+2. Go through `docs/changes/copilot/questions.md` with `anthropic/claude-sonnet-5.6`, then with the cheaper `anthropic/claude-haiku-5.5`, and pick one.
+3. Enter both settings by hand on the service's Environment page in Render. It may not ask for settings added to an existing service.
+
 ## Still open
 
-- From the same check: the page header wraps at 1280 px on several pages, and on a phone the Costs, Leads and Inventory tables push key columns off screen.
+- From the same check: on a phone the Costs, Leads and Inventory tables push key columns off screen.
 
 - Spec concern 6: the accountant should check one sample month of profit before "profit trusted" counts as met. VAT amounts are typed in, and the app does not calculate VAT.
 - Automatic off-site backup is not part of the MVP.

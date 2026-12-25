@@ -26,8 +26,10 @@ from app.config import Settings, SettingsError, load_settings
 from app.db import MAX_CONNECTIONS, make_postgres_engine
 from app.errors import Invalid, NotFound
 from app.i18n import DEFAULT_LANGUAGE, LanguageMiddleware, current_language, t
+from app.openrouter import ChatModel, ModelNotSetUp, ModelUnavailable, chat_model
 from app.routes import (
     cars,
+    copilot,
     costs,
     customers,
     dashboard,
@@ -92,6 +94,7 @@ ROUTERS = (
     leads,
     shipments,
     settings,
+    copilot,
 )
 SAFE_METHODS = ("GET", "HEAD", "OPTIONS")
 API_PREFIX = "/api"
@@ -174,6 +177,16 @@ def _add_error_handlers(app: FastAPI) -> None:
         message = t("The file storage can't be reached. Try again in a moment.")
         return _error(503, "files_unavailable", message)
 
+    @app.exception_handler(ModelUnavailable)
+    async def _copilot_unavailable(_: Request, _e: ModelUnavailable):
+        message = t("The copilot can't be reached. Try again in a moment.")
+        return _error(503, "copilot_unavailable", message)
+
+    @app.exception_handler(ModelNotSetUp)
+    async def _copilot_not_set_up(_: Request, _e: ModelNotSetUp):
+        message = t("The copilot isn't set up. Ask the person who manages AutoFlow.")
+        return _error(503, "copilot_not_set_up", message)
+
     @app.exception_handler(IntegrityError)
     async def _clash(_: Request, e: IntegrityError):
         if not _is_uniqueness_clash(e):
@@ -225,10 +238,13 @@ def _add_frontend(app: FastAPI) -> None:
         return FileResponse(dist / "index.html")
 
 
-def _add_state(app: FastAPI, engine: Engine, file_store: FileStore, clock: Clock) -> None:
+def _add_state(
+    app: FastAPI, engine: Engine, file_store: FileStore, model: ChatModel, clock: Clock
+) -> None:
     app.state.engine = engine
     app.state.database_slots = Semaphore(MAX_CONNECTIONS)
     app.state.file_store = file_store
+    app.state.chat_model = model
     app.state.clock = clock
 
 
@@ -237,6 +253,7 @@ def create_app(
     engine: Engine | None = None,
     file_store: FileStore | None = None,
     token_checker: TokenChecker | None = None,
+    model: ChatModel | None = None,
     clock: Clock = company_now,
     seed_if_new: bool = True,
 ) -> FastAPI:
@@ -249,7 +266,8 @@ def create_app(
         redoc_url=None,
         swagger_ui_oauth2_redirect_url=None,
     )
-    _add_state(app, engine, file_store or supabase_file_store(settings), clock)
+    file_store = file_store or supabase_file_store(settings)
+    _add_state(app, engine, file_store, model or chat_model(settings), clock)
     _prepare_database(engine, clock, seed_if_new)
     _add_sign_in_check(app, token_checker or SupabaseTokenChecker(settings.supabase_url))
     _add_host_guard(app, settings.allowed_hosts)

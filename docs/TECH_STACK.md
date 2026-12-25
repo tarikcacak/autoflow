@@ -11,10 +11,15 @@ Supabase provides sign-in, the database and the file storage, and the app is hos
 
 - `psycopg`: the Postgres driver SQLAlchemy uses
 - `pyjwt`: checks the signature on each sign-in token
-- `httpx2`: calls Supabase Storage
+- `httpx2`: calls Supabase Storage and OpenRouter
 - `python-dotenv`: reads `.env`
 - `tzdata`: the company's timezone on Windows
 - `@supabase/auth-js`: sign-in, saved sessions and renewal in the browser
+
+The copilot's answers come from an AI model through OpenRouter's chat API. Only the backend calls it, and `OPENROUTER_MODEL` picks the model. In the browser it uses:
+
+- `@radix-ui/react-popover`: the chat's panel
+- `react-markdown`: lists and bold in the answers
 
 Commands are npm scripts in a `package.json` at the repo root, with `frontend/` as an npm workspace, so they work the same on Mac, Linux and Windows:
 
@@ -39,4 +44,4 @@ Testing will cover:
 2. Unit tests for the backend, using pytest
 3. End-to-end tests of the whole app in a browser, in `e2e/`, using Playwright Test (`@playwright/test`) with the installed Google Chrome. They start the app themselves, along with a stand-in for Supabase Auth, so `npm test` needs nothing else running.
 
-The tests use SQLite databases and folders of their own and never contact Supabase, so running them never changes your data. `AUTOFLOW_TEST_POSTGRES` runs the backend tests on a throwaway Postgres instead (see `docs/specs/testing.md`).
+The tests use SQLite databases and folders of their own and never contact Supabase or OpenRouter, so running them never changes your data. `AUTOFLOW_TEST_POSTGRES` runs the backend tests on a throwaway Postgres instead (see `docs/specs/testing.md`).

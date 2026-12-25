@@ -43,7 +43,7 @@ Part of the [AutoFlow spec](../spec.md).
 
 ## What it can use
 
-What the copilot looks up is sent to OpenRouter, which passes it to the company running the model. Only the fields in this table are ever looked up for it.
+What the copilot looks up is sent to OpenRouter, which passes it to the company running the model. Only the fields in this table are ever looked up for it, along with the internal numbers of cars and customers, which let the copilot look the same record up again.
 
 | Records | Used | Never used |
 |---------|------|------------|
@@ -84,7 +84,7 @@ What the copilot looks up is sent to OpenRouter, which passes it to the company 
 
 | Area | Endpoints |
 |------|-----------|
-| Copilot | `POST /copilot` `{messages}`: the conversation so far, ending with the new question. Returns the answer. At most 20 messages, and at most 2,000 characters in a question |
+| Copilot | `POST /copilot` `{messages}`: the conversation so far, ending with the new question. Returns `{answer}`. At most 20 messages, and at most 2,000 characters in a question |
 
 - It needs a signed-in person, like every route. It answers `503` when OpenRouter can't be reached or isn't set up, with a different error `code` for each.
 - The database connection is given back before the backend waits for OpenRouter, so a slow answer holds up nobody else.

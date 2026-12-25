@@ -69,6 +69,8 @@ describe.each([
     ["danger button", "#ffffff", "raspberry-fill"],
     ["stuck badge", "#ffffff", "raspberry-fill"],
     ["sidebar stuck count", "#ffffff", "raspberry-fill"],
+    ["copilot question", "ink", "shipping-tint", "panel"],
+    ["copilot answer", "ink", "panel"],
     ["dark toast", "#ffffff", "#0d3a49"],
     ["light toast", "#ffffff", "midnight"],
     ["sidebar text", "sea-mist", "side"],

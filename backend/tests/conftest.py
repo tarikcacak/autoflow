@@ -8,19 +8,23 @@ from datetime import datetime
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
 from sqlalchemy.engine import Engine, make_url
+from sqlalchemy.pool import QueuePool
 from sqlalchemy.schema import DropSchema
 
 from app import config, migrate
 from app.auth import Identity, InvalidToken, TokenChecker
 from app.clock import Clock as ClockFunction
 from app.config import Settings
-from app.db import SCHEMA, make_engine, make_postgres_engine
+from app.db import POOL_OVERFLOW, POOL_SIZE, SCHEMA, make_engine, make_postgres_engine
 from app.main import create_app
+from app.openrouter import ChatModel
 from app.storage import FileStore, LocalFileStore
 
 NOW = datetime(2026, 12, 21, 10, 0, 0)
 TEST_POSTGRES = "AUTOFLOW_TEST_POSTGRES"
+POOL_WAIT_SECONDS = 5
 BASE_URL = "http://127.0.0.1:8000"
 MADE_UP_SETTINGS = Settings(
     database_url="postgresql+psycopg://autoflow@database.example/postgres",
@@ -54,12 +58,14 @@ def make_app(
     file_store: FileStore | None = None,
     seed_if_new: bool = False,
     token_checker: TokenChecker | None = check_made_up_token,
+    model: ChatModel | None = None,
 ) -> FastAPI:
     return create_app(
         settings=settings,
         engine=engine,
         file_store=file_store or LocalFileStore(config.uploads_dir()),
         token_checker=token_checker,
+        model=model,
         clock=clock,
         seed_if_new=seed_if_new,
     )
@@ -150,6 +156,20 @@ def _emptied_postgres(url: str) -> Engine:
 def engine(data_dir):
     postgres = os.environ.get(TEST_POSTGRES)
     engine = _emptied_postgres(postgres) if postgres else make_engine(config.db_path(data_dir))
+    yield engine
+    engine.dispose()
+
+
+@pytest.fixture
+def small_pool(data_dir):
+    engine = create_engine(
+        f"sqlite:///{config.db_path(data_dir)}",
+        poolclass=QueuePool,
+        pool_size=POOL_SIZE,
+        max_overflow=POOL_OVERFLOW,
+        pool_timeout=POOL_WAIT_SECONDS,
+        connect_args={"check_same_thread": False},
+    )
     yield engine
     engine.dispose()
 

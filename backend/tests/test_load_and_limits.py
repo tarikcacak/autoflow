@@ -5,10 +5,8 @@ from dataclasses import dataclass, replace
 
 import httpx2
 import pytest
-from sqlalchemy import create_engine
-from sqlalchemy.pool import QueuePool
 
-from app import config, db
+from app import config
 from app.config import SettingsError, read_settings
 from app.schemas import MAX_WHOLE_NUMBER
 from app.storage import LocalFileStore
@@ -16,7 +14,6 @@ from tests.conftest import ANA, BASE_URL, Api, authorization, client_for, make_a
 from tests.test_config import COMPLETE
 
 CONCURRENT_REQUESTS = 60
-POOL_WAIT_SECONDS = 5
 PHOTO = b"made-up-photo"
 TOO_BIG = MAX_WHOLE_NUMBER + 1
 
@@ -40,20 +37,6 @@ class PoolWatchingStore(LocalFileStore):
     def stream(self, path: str) -> Iterator[bytes]:
         self.connections_in_use.append(self.engine.pool.checkedout())
         return super().stream(path)
-
-
-@pytest.fixture
-def small_pool(data_dir):
-    engine = create_engine(
-        f"sqlite:///{config.db_path(data_dir)}",
-        poolclass=QueuePool,
-        pool_size=db.POOL_SIZE,
-        max_overflow=db.POOL_OVERFLOW,
-        pool_timeout=POOL_WAIT_SECONDS,
-        connect_args={"check_same_thread": False},
-    )
-    yield engine
-    engine.dispose()
 
 
 @pytest.fixture

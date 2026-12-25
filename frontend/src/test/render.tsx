@@ -5,6 +5,7 @@ import type { ReactElement } from "react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { MoveController } from "../components/MoveController";
 import { ToastProvider } from "../components/Toast";
+import { CopilotProvider } from "../lib/copilot";
 
 type RenderOptions = { route?: string; path?: string };
 
@@ -16,14 +17,16 @@ export function renderWithApp(ui: ReactElement, { route = "/", path = "*" }: Ren
   const view = render(
     <QueryClientProvider client={client}>
       <ToastProvider>
-        <MemoryRouter initialEntries={[route]}>
-          <MoveController>
-            <Routes>
-              <Route path={path} element={ui} />
-              <Route path="*" element={<div>Other page</div>} />
-            </Routes>
-          </MoveController>
-        </MemoryRouter>
+        <CopilotProvider>
+          <MemoryRouter initialEntries={[route]}>
+            <MoveController>
+              <Routes>
+                <Route path={path} element={ui} />
+                <Route path="*" element={<div>Other page</div>} />
+              </Routes>
+            </MoveController>
+          </MemoryRouter>
+        </CopilotProvider>
       </ToastProvider>
     </QueryClientProvider>,
   );
