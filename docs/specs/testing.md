@@ -24,7 +24,7 @@ Part of the [AutoFlow spec](../spec.md).
   - Sign-in: every API route refuses a missing, invalid or expired token, and a person named in the request is ignored.
   - Who added and last changed each kind of record, including "Sample data".
   - Search across every type, ignoring case, including letters outside English.
-  - The copilot: what its lookups return matches the services behind the screens, no request to OpenRouter holds a contact detail or free text from a record, its lookups change nothing, and missing settings and an OpenRouter that fails or is too slow give their own errors.
+  - The copilot: what its lookups return matches the services behind the screens, no request to OpenRouter holds a contact detail or free text from a record, every request carries the rule against storing and training, its lookups change nothing, and missing settings and an OpenRouter that fails or is too slow give their own errors.
   - The host and origin checks, on a computer and on Render's address.
   - Many downloads and record requests at once, with the app's own connection pool limits.
   - Oversized numbers in an address, and every number in an address having a maximum.

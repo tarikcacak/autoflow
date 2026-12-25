@@ -26,7 +26,7 @@ Part of the [AutoFlow spec](../spec.md).
 | `SUPABASE_PUBLISHABLE_KEY` | The key the browser uses to sign in |
 | `SUPABASE_SECRET_KEY` | The key the backend uses to reach the uploaded files (`sb_secret_…`). It gets past all of Supabase's access rules |
 | `OPENROUTER_API_KEY` | The key the backend uses to ask OpenRouter for the copilot's answers |
-| `OPENROUTER_MODEL` | The model that answers, by its OpenRouter name, so it can be changed without changing the code |
+| `OPENROUTER_MODEL` | The model that answers, by its OpenRouter name, so it can be changed without changing the code. It must be one offered by a provider that doesn't store or train on the data (see [copilot.md](copilot.md)) |
 
 - On a computer they are in `.env`, which is gitignored. On Render they are entered in the service's settings.
 - The browser gets the project address and the publishable key from `GET /config.json`, which needs no sign-in and holds nothing else. The browser always asks for it afresh, never from its cache. The database address, the secret key and the OpenRouter settings never leave the backend.

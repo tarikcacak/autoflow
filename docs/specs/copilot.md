@@ -6,6 +6,7 @@ Part of the [AutoFlow spec](../spec.md).
 
 - (Decision 14) **The copilot answers questions and changes nothing.** It is a chat about how to use AutoFlow and about the records in it.
    - The answers come from an AI model through OpenRouter, an outside service. Only the backend talks to it, and the key never reaches the browser.
+   - Every request tells OpenRouter to use only providers that don't store what they are sent or train on it. If no such provider offers the model, the question fails and is never sent to another kind of provider.
    - It can only read. It has no way to add, change, move or delete a record.
    - Contact details and free text from the records are never sent to OpenRouter (see What it can use below).
    - AutoFlow doesn't store conversations, in the database, in the browser's storage or in its logs.
@@ -63,7 +64,7 @@ What the copilot looks up is sent to OpenRouter, which passes it to the company 
 
 ## When it can't answer
 
-- If OpenRouter can't be reached, refuses the request or takes longer than 60 seconds, the chat shows a message and keeps the question, with **Try again**. The rest of AutoFlow is not affected.
+- If OpenRouter can't be reached, refuses the request, has no provider that meets the data rule in decision 14 or takes longer than 60 seconds, the chat shows a message and keeps the question, with **Try again**. The rest of AutoFlow is not affected.
 - If the OpenRouter settings are missing, AutoFlow still starts and the button is still there. Asking a question shows that the copilot is not set up.
 
 | English | German | Spanish |
@@ -93,4 +94,4 @@ What the copilot looks up is sent to OpenRouter, which passes it to the company 
 
 - (Criterion 15) From any page, one click opens the copilot. Clicking outside closes it, and opening it again shows the same conversation until **New chat**, a reload or signing out.
 - (Criterion 16) Asked about a car's stage, costs or profit, the copilot gives what the car's page shows. Asked how to do something, it gives steps that match the app. When it can't find the answer, it says so.
-- (Criterion 17) Nothing AutoFlow looks up and sends to OpenRouter holds a contact detail or free text from a record, and no question can change a record.
+- (Criterion 17) Nothing AutoFlow looks up and sends to OpenRouter holds a contact detail or free text from a record, and no question can change a record. Every request to OpenRouter carries the rule against storing and training.
