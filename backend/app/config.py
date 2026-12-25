@@ -27,12 +27,22 @@ REQUIRED_SETTINGS = (
     SUPABASE_PUBLISHABLE_KEY,
     SUPABASE_SECRET_KEY,
 )
+OPENROUTER_API_KEY = "OPENROUTER_API_KEY"
+OPENROUTER_MODEL = "OPENROUTER_MODEL"
 ALLOWED_HOSTS = "AUTOFLOW_ALLOWED_HOSTS"
 LOCAL_PORT = "AUTOFLOW_PORT"
 RENDER = "RENDER"
 RENDER_PORT = "PORT"
 RENDER_HOST_NAME = "RENDER_EXTERNAL_HOSTNAME"
-OPTIONAL_SETTINGS = (ALLOWED_HOSTS, LOCAL_PORT, RENDER, RENDER_PORT, RENDER_HOST_NAME)
+OPTIONAL_SETTINGS = (
+    OPENROUTER_API_KEY,
+    OPENROUTER_MODEL,
+    ALLOWED_HOSTS,
+    LOCAL_PORT,
+    RENDER,
+    RENDER_PORT,
+    RENDER_HOST_NAME,
+)
 
 POSTGRES_SCHEMES = ("postgresql", "postgres")
 POSTGRES_DRIVER_SCHEME = "postgresql+psycopg"
@@ -52,6 +62,8 @@ class Settings:
     supabase_url: str
     supabase_publishable_key: str
     supabase_secret_key: str = field(repr=False)
+    openrouter_api_key: str = field(default="", repr=False)
+    openrouter_model: str = ""
     host: str = LOCAL_HOST
     port: int = DEFAULT_PORT
     allowed_hosts: frozenset[str] = LOCAL_HOST_NAMES
@@ -120,6 +132,8 @@ def read_settings(env: Environment) -> Settings:
         supabase_url=_supabase_url(env),
         supabase_publishable_key=_value(env, SUPABASE_PUBLISHABLE_KEY),
         supabase_secret_key=_value(env, SUPABASE_SECRET_KEY),
+        openrouter_api_key=_value(env, OPENROUTER_API_KEY),
+        openrouter_model=_value(env, OPENROUTER_MODEL),
         host=listening_host(env),
         port=listening_port(env),
         allowed_hosts=allowed_hosts(env),

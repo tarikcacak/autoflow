@@ -8,6 +8,8 @@ const PATHS: Record<string, string> = {
   customers:
     '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5M16 4.5a3.5 3.5 0 010 7M18 14.8c1.8.7 3 2.5 3.5 5.2"/>',
   leads: '<path d="M4 5h16v11H8l-4 4z"/>',
+  copilot:
+    '<path d="M12 4c5 0 9 3.4 9 7.5S17 19 12 19c-1 0-2-.1-2.9-.4L4.5 21l1-4C3.9 15.6 3 13.7 3 11.5 3 7.4 7 4 12 4z"/><path d="M8.5 11.5h.01M12 11.5h.01M15.5 11.5h.01"/>',
   suppliers: '<path d="M3 21V9l6-4v4l6-4v4l6-4v16z"/>',
   settings:
     '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>',

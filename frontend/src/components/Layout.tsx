@@ -4,6 +4,7 @@ import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { useDashboard } from "../lib/queries";
 import { APP_NAME } from "../lib/stages";
 import { AddCarDialog } from "./AddCarDialog";
+import { Copilot } from "./Copilot";
 import { GlobalSearch } from "./GlobalSearch";
 import { Icon } from "./Icon";
 import { LanguagePicker } from "./LanguagePicker";
@@ -139,7 +140,7 @@ export function PageHeader({
   const { t } = useTranslation();
   const addCar = useAddCar();
   return (
-    <header className="flex flex-wrap items-center gap-3 md:gap-[14px]">
+    <header className="page-header">
       <div className="page-title">
         <h1 className="text-[24px] font-semibold text-strong leading-tight">{title}</h1>
         {sub && <div className="text-muted mt-[2px]">{sub}</div>}
@@ -149,6 +150,7 @@ export function PageHeader({
       <div className="flex flex-none items-center gap-3 md:gap-[14px]">
         <LanguagePicker />
         <UserMenu />
+        <Copilot />
       </div>
       <button className="btn primary" onClick={addCar}>
         <Icon name="plus" />

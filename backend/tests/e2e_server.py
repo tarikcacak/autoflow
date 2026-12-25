@@ -10,6 +10,7 @@ from app.config import LOCAL_HOST, Settings, listening_port
 from app.db import make_engine
 from app.main import create_app
 from app.storage import LocalFileStore
+from tests.copilot_stand_in import SetAnswersModel
 
 STAND_IN_PORT = "AUTOFLOW_STAND_IN_PORT"
 DEFAULT_STAND_IN_PORT = 8001
@@ -36,6 +37,7 @@ def serve(folder: Path) -> None:
         settings=settings,
         engine=engine,
         file_store=LocalFileStore(folder / FILES_FOLDER),
+        model=SetAnswersModel(),
     )
     try:
         uvicorn.run(app, host=settings.host, port=settings.port)

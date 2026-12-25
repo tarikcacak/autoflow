@@ -8,12 +8,14 @@ import uvicorn
 
 from app import clock, config, main
 from app.config import SettingsError, load_settings, read_settings
-from tests.conftest import BASE_URL, MADE_UP_SETTINGS, NetworkBlocked, client_for, make_app
+from tests.conftest import BASE_URL, NetworkBlocked, client_for, make_app
 
 OUTSIDE_NAME = "database.example"
 OUTSIDE_ADDRESS = "192.0.2.1"
 SECRET_VALUES = ("made-up-password", "made-up-secret")
 RENDER_NAME = "autoflow-test.onrender.com"
+OPENROUTER_KEY = "made-up-openrouter-key"
+OPENROUTER_MODEL_NAME = "made-up/model"
 
 
 @dataclass(frozen=True)
@@ -35,6 +37,13 @@ class EnvironmentBuilder:
 
 
 COMPLETE = EnvironmentBuilder()
+WITH_OPENROUTER = replace(
+    COMPLETE,
+    extra={
+        config.OPENROUTER_API_KEY: OPENROUTER_KEY,
+        config.OPENROUTER_MODEL: OPENROUTER_MODEL_NAME,
+    },
+)
 ON_RENDER = replace(
     COMPLETE,
     extra={
@@ -146,12 +155,25 @@ def test_the_company_clock_runs_on_sarajevo_time(monkeypatch):
     assert clock.company_now() == datetime(2026, 8, 1, 0, 30)
 
 
-def test_the_browser_gets_the_address_and_the_publishable_key_only(signed_out):
-    answer = signed_out.get("/config.json")
+def test_the_app_starts_without_the_openrouter_settings(client_on):
+    settings = read_settings(COMPLETE.build())
+    assert (settings.openrouter_api_key, settings.openrouter_model) == ("", "")
+    assert client_on(COMPLETE).get("/api/health").status_code == 200
+
+
+def test_the_openrouter_settings_are_read_and_the_key_is_never_printed():
+    settings = read_settings(WITH_OPENROUTER.build())
+    assert settings.openrouter_api_key == OPENROUTER_KEY
+    assert settings.openrouter_model == OPENROUTER_MODEL_NAME
+    assert OPENROUTER_KEY not in repr(settings)
+
+
+def test_the_browser_gets_the_address_and_the_publishable_key_only(client_on):
+    answer = client_on(WITH_OPENROUTER).get("/config.json", headers={"Authorization": ""})
     assert answer.status_code == 200
     assert answer.json() == {
-        "supabase_url": MADE_UP_SETTINGS.supabase_url,
-        "supabase_publishable_key": MADE_UP_SETTINGS.supabase_publishable_key,
+        "supabase_url": COMPLETE.supabase_url,
+        "supabase_publishable_key": COMPLETE.publishable_key,
     }
 
 

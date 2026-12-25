@@ -32,7 +32,7 @@ const OFFLINE_STATUS = 0;
 const NO_CONTENT = 204;
 const UNAUTHORIZED = 401;
 
-type RequestOptions = { body?: unknown; params?: Params };
+type RequestOptions = { body?: unknown; params?: Params; signal?: AbortSignal };
 
 function buildInit(method: string, body: unknown, token: string | null): RequestInit {
   const headers: Record<string, string> = { "Accept-Language": currentLanguage() };
@@ -54,10 +54,16 @@ async function toApiError(res: Response): Promise<ApiError> {
   );
 }
 
-async function reach(method: string, url: string, body: unknown): Promise<Response> {
+async function reach(
+  method: string,
+  url: string,
+  body: unknown,
+  signal?: AbortSignal,
+): Promise<Response> {
   try {
-    return await fetch(url, buildInit(method, body, await accessToken()));
+    return await fetch(url, { ...buildInit(method, body, await accessToken()), signal });
   } catch {
+    signal?.throwIfAborted();
     throw new ApiError(OFFLINE_STATUS, "offline", translate("errors.offline"));
   }
 }
@@ -65,9 +71,9 @@ async function reach(method: string, url: string, body: unknown): Promise<Respon
 async function send(
   method: string,
   path: string,
-  { body, params }: RequestOptions = {},
+  { body, params, signal }: RequestOptions = {},
 ): Promise<Response> {
-  const res = await reach(method, `/api${path}${buildQuery(params)}`, body);
+  const res = await reach(method, `/api${path}${buildQuery(params)}`, body, signal);
   if (res.status === UNAUTHORIZED) refuseSignIn();
   if (!res.ok) throw await toApiError(res);
   return res;
@@ -81,7 +87,8 @@ async function request<T>(method: string, path: string, options?: RequestOptions
 
 export const api = {
   get: <T>(path: string, params?: Params) => request<T>("GET", path, { params }),
-  post: <T>(path: string, body?: unknown) => request<T>("POST", path, { body: body ?? {} }),
+  post: <T>(path: string, body?: unknown, signal?: AbortSignal) =>
+    request<T>("POST", path, { body: body ?? {}, signal }),
   patch: <T>(path: string, body: unknown) => request<T>("PATCH", path, { body }),
   del: <T = void>(path: string) => request<T>("DELETE", path),
   file: async (path: string): Promise<Blob> => (await send("GET", path)).blob(),

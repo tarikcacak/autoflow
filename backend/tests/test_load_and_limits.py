@@ -5,18 +5,24 @@ from dataclasses import dataclass, replace
 
 import httpx2
 import pytest
-from sqlalchemy import create_engine
-from sqlalchemy.pool import QueuePool
 
-from app import config, db
+from app import config
 from app.config import SettingsError, read_settings
+from app.db import make_postgres_engine
 from app.schemas import MAX_WHOLE_NUMBER
 from app.storage import LocalFileStore
-from tests.conftest import ANA, BASE_URL, Api, authorization, client_for, make_app
+from tests.conftest import (
+    ANA,
+    BASE_URL,
+    MADE_UP_SETTINGS,
+    Api,
+    authorization,
+    client_for,
+    make_app,
+)
 from tests.test_config import COMPLETE
 
 CONCURRENT_REQUESTS = 60
-POOL_WAIT_SECONDS = 5
 PHOTO = b"made-up-photo"
 TOO_BIG = MAX_WHOLE_NUMBER + 1
 
@@ -40,20 +46,6 @@ class PoolWatchingStore(LocalFileStore):
     def stream(self, path: str) -> Iterator[bytes]:
         self.connections_in_use.append(self.engine.pool.checkedout())
         return super().stream(path)
-
-
-@pytest.fixture
-def small_pool(data_dir):
-    engine = create_engine(
-        f"sqlite:///{config.db_path(data_dir)}",
-        poolclass=QueuePool,
-        pool_size=db.POOL_SIZE,
-        max_overflow=db.POOL_OVERFLOW,
-        pool_timeout=POOL_WAIT_SECONDS,
-        connect_args={"check_same_thread": False},
-    )
-    yield engine
-    engine.dispose()
 
 
 @pytest.fixture
@@ -100,6 +92,11 @@ def test_a_download_holds_no_database_connection_while_reading_the_file(busy_app
     with client_for(busy_app) as client:
         assert client.get(url).content == PHOTO
     assert watching_store.connections_in_use == [0]
+
+
+def test_database_errors_leave_out_the_values_of_a_query():
+    engine = make_postgres_engine(MADE_UP_SETTINGS.database_url)
+    assert engine.hide_parameters
 
 
 def test_the_transaction_pooler_address_is_refused():

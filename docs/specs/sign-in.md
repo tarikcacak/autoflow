@@ -25,7 +25,7 @@ Part of the [AutoFlow spec](../spec.md).
 - After signing in, the person lands on the page they asked for, or on the Dashboard.
 - **Staying signed in:** the sign-in survives a reload and closing the browser, and is renewed by itself until the person signs out.
 - If the backend refuses the sign-in while someone is working, the sign-in screen appears with a message. Signing in again returns them to the same page.
-- **Signing out** returns to the sign-in screen and clears the data that browser had loaded.
+- **Signing out** returns to the sign-in screen and clears the data that browser had loaded, including the copilot conversation.
 
 | English | German | Spanish |
 |---------|--------|---------|
@@ -39,7 +39,7 @@ Part of the [AutoFlow spec](../spec.md).
 
 ## User menu
 
-- A round button in the page header shows the person's initials, in white on the darker Cerulean (`#0F7EA3`). It sits between the language picker and **Add car**, on every page, and is 38 px high like the other header controls. On phones it stays beside the language picker.
+- A round button in the page header shows the person's initials, in white on the darker Cerulean (`#0F7EA3`). It sits between the language picker and the copilot button, on every page, and is 38 px high like the other header controls. On phones it stays beside the language picker.
 - It opens a menu with, from the top:
   - the person's name, with their email address beneath it when they have a display name;
   - **Theme**, with **Light**, **Dark** and **System** and a check mark on the current choice;

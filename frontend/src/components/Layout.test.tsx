@@ -82,6 +82,16 @@ describe("Layout", () => {
     expect(menu.previousElementSibling).toBe(picker);
   });
 
+  it("has the copilot between the user menu and Add car", () => {
+    setup();
+    const copilot = screen.getByRole("button", { name: "Copilot" });
+    const menu = screen.getByRole("button", { name: "Your account" });
+    expect(copilot.previousElementSibling).toBe(menu);
+    expect(copilot.parentElement!.nextElementSibling).toBe(
+      screen.getByRole("button", { name: "Add car" }),
+    );
+  });
+
   it("opens the phone menu and closes it after navigating", async () => {
     const { user } = setup({ stuck: STUCK_TOTAL });
     const menu = screen.getByRole("button", { name: "Menu" });

@@ -8,8 +8,10 @@ from fastapi import Depends, Query, Request
 from sqlalchemy.engine import Connection
 
 from app.auth import Identity
+from app.openrouter import ChatModel
 from app.schemas import MAX_WHOLE_NUMBER
 from app.services import users
+from app.services.copilot import RecordReader
 from app.stamp import Stamp
 from app.storage import FileStore
 
@@ -68,10 +70,21 @@ def get_file_store(request: Request) -> FileStore:
     return request.app.state.file_store
 
 
+def get_chat_model(request: Request) -> ChatModel:
+    return request.app.state.chat_model
+
+
+def get_record_reader(request: Request) -> RecordReader:
+    state = request.app.state
+    return RecordReader(state.engine, state.database_slots, state.clock())
+
+
 Conn = Annotated[Connection, Depends(get_conn, scope="function")]
 Now = Annotated[datetime, Depends(get_now)]
 CurrentIdentity = Annotated[Identity, Depends(get_identity)]
 Store = Annotated[FileStore, Depends(get_file_store)]
+Model = Annotated[ChatModel, Depends(get_chat_model)]
+Records = Annotated[RecordReader, Depends(get_record_reader)]
 
 
 def get_stamp(conn: Conn, now: Now, identity: CurrentIdentity) -> Stamp:

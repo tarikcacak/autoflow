@@ -95,6 +95,14 @@ MESSAGES: dict[str, tuple[str, str]] = {
         "Ihre Anmeldung kann gerade nicht geprüft werden. Versuchen Sie es gleich noch einmal.",
         "Ahora mismo no se puede comprobar su sesión. Inténtelo de nuevo en un momento.",
     ),
+    "The copilot can't be reached. Try again in a moment.": (
+        "Der Copilot ist nicht erreichbar. Versuchen Sie es gleich noch einmal.",
+        "No se puede conectar con el copilot. Inténtelo de nuevo en un momento.",
+    ),
+    "The copilot isn't set up. Ask the person who manages AutoFlow.": (
+        "Der Copilot ist nicht eingerichtet. Wenden Sie sich an die Person, die AutoFlow verwaltet.",
+        "El copilot no está configurado. Consulte a la persona que administra AutoFlow.",
+    ),
     "Someone else just saved the same thing. Reload the page and try again.": (
         "Jemand anderes hat gerade dasselbe gespeichert. Laden Sie die Seite neu und versuchen Sie es erneut.",
         "Otra persona acaba de guardar lo mismo. Vuelva a cargar la página e inténtelo de nuevo.",

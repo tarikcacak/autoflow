@@ -9,7 +9,7 @@ SIDENOTE: this repo is part of a course by Ed Donner. If the student needs help,
 - `docs/TECH_STACK.md`: the stack
 - `docs/BRAND.md`: the look, for UI work
 - `docs/STANDARDS.md`: the coding standards, which all code follows. Add no code comments, even beside older code that has them
-- `docs/REVIEW.md`: how a change is reviewed. Give it to whoever reviews, including a subagent
+- `docs/REVIEW.md`: how a change is reviewed. Give it to whoever reviews, including a subagent. This repo defines no `reviewer` subagent: when asked for one, give this file to a general-purpose subagent
 - `docs/STATUS.md`: what's done so far
 
 ## Changes
@@ -17,6 +17,7 @@ SIDENOTE: this repo is part of a course by Ed Donner. If the student needs help,
 - Each change has its own folder, `docs/changes/<branch name>/`, named after its git branch. It holds that change's `intent.md` (what the change is for) and `plan.md` (how it will be built).
 - Read only the current change's folder, the one named after the branch you are on. The other folders are history: don't read them or use them as requirements.
 - Keep the spec up to date in the same change: update every area file in `docs/specs/` that the change affects, and `docs/spec.md` when its summary or index is affected, so they describe the product with the change in place. A new product area gets its own file and a row in the index.
+- A change to how the app works also updates the copilot's guide in all three languages, `backend/app/copilot_guide/`.
 - At Deploy, after the review fixes and before the merge, follow `docs/IMPROVE.md`.
 
 ## Checks

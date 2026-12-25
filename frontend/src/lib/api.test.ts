@@ -117,6 +117,23 @@ describe("api", () => {
     const error = await caught(api.get("/cars"));
     expect(error).toMatchObject({ status: 0, code: "offline", message: OFFLINE_MESSAGE });
   });
+
+  it("does not call a cancelled request unreachable", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        (_url: string, init: RequestInit) =>
+          new Promise((_, reject) =>
+            init.signal!.addEventListener("abort", () => reject(init.signal!.reason)),
+          ),
+      ),
+    );
+    const cancel = new AbortController();
+    const request = api.post("/copilot", {}, cancel.signal);
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalled());
+    cancel.abort();
+    await expect(request).rejects.toMatchObject({ name: "AbortError" });
+  });
 });
 
 describe("api when signed in", () => {

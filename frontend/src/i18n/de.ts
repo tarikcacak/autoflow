@@ -86,6 +86,17 @@ export const de: Translation = {
     system: "System",
     signOut: "Abmelden",
   },
+  copilot: {
+    title: "Copilot",
+    newChat: "Neuer Chat",
+    empty: "Fragen Sie nach einem Auto, einem Geschäft oder wie etwas geht.",
+    question: "Ihre Frage",
+    send: "Senden",
+    waiting: "Antwort wird gesucht…",
+    unavailable: "Der Copilot ist nicht erreichbar. Versuchen Sie es gleich noch einmal.",
+    notSetUp:
+      "Der Copilot ist nicht eingerichtet. Wenden Sie sich an die Person, die AutoFlow verwaltet.",
+  },
   authorship: {
     added: "Hinzugefügt von {{name}}, {{date}}",
     changed: "Zuletzt geändert von {{name}}, {{date}}",

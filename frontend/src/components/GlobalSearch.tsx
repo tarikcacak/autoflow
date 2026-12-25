@@ -165,7 +165,7 @@ export function GlobalSearch() {
 
   return (
     <div
-      className="relative w-full sm:w-[300px] lg:w-[340px] order-last sm:order-none"
+      className="global-search"
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) setIsOpen(false);
       }}
@@ -177,7 +177,7 @@ export function GlobalSearch() {
         <Icon name="search" />
         <input
           ref={inputRef}
-          className="bg-transparent border-0 outline-none flex-1 min-w-0 text-ink placeholder:text-muted"
+          className="bg-transparent border-0 outline-none flex-1 min-w-0 text-ellipsis text-ink placeholder:text-muted"
           placeholder={t("search.placeholder")}
           aria-label={t("search.placeholder")}
           role="combobox"

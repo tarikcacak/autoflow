@@ -1,9 +1,16 @@
 """Request bodies. PATCH bodies are read with exclude_unset, so only the fields sent are changed."""
 
 from datetime import date
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    field_validator,
+    model_validator,
+)
 
 Currency = Literal["EUR", "BAM", "USD"]
 
@@ -16,6 +23,10 @@ NOTES_LENGTH = 10_000
 VIN_INPUT_LENGTH = 40
 RATE_LENGTH = 20
 WITHOUT_EXPONENT = "^[^eE]*$"
+MAX_COPILOT_MESSAGES = 20
+QUESTION_LENGTH = 2_000
+ANSWER_LENGTH = 100_000
+QUESTION_ROLE = "user"
 AUTHOR_FIELDS = ("created_by", "updated_by")
 
 WholeNumber = Annotated[int, Field(ge=-MAX_WHOLE_NUMBER, le=MAX_WHOLE_NUMBER)]
@@ -189,3 +200,27 @@ class ShipmentMoveIn(Body):
 
 class SettingsIn(Body):
     stage_limits: dict[str, int | None] | None = None
+
+
+class CopilotMessage(Body):
+    role: Literal["user", "assistant"]
+    content: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=ANSWER_LENGTH)
+    ]
+
+    @model_validator(mode="after")
+    def keeps_a_question_short(self) -> Self:
+        if self.role == QUESTION_ROLE and len(self.content) > QUESTION_LENGTH:
+            raise ValueError(f"A question can have up to {QUESTION_LENGTH} characters.")
+        return self
+
+
+class CopilotIn(Body):
+    messages: Annotated[list[CopilotMessage], Field(min_length=1, max_length=MAX_COPILOT_MESSAGES)]
+
+    @field_validator("messages")
+    @classmethod
+    def ends_with_a_question(cls, messages: list[CopilotMessage]) -> list[CopilotMessage]:
+        if messages[-1].role != QUESTION_ROLE:
+            raise ValueError("The last message must be a question.")
+        return messages
