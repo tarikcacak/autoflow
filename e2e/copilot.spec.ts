@@ -9,6 +9,11 @@ const HELP_ANSWER = "Fill in the make and model.";
 const EMPTY_LINE = "Ask about a car, a deal or how to do something.";
 const UNREACHABLE = "The copilot can't be reached. Try again in a moment.";
 const PHONE = { width: 390, height: 780 };
+const LAPTOP_WIDTH = 1280;
+const LAPTOP_HEIGHT = 800;
+const SHORT_WINDOW_HEIGHT = 500;
+const LONG_CONVERSATION = 6;
+const MOSTLY_VISIBLE = 0.9;
 const LANGUAGES = [
   {
     name: "Deutsch",
@@ -105,6 +110,26 @@ test("a click inside keeps the chat open, and a click outside closes it and stil
   await expect(chat(page).getByText(HELP_QUESTION)).toBeVisible();
   await expect(chat(page).getByText(HELP_ANSWER)).toBeVisible();
 });
+
+for (const height of [SHORT_WINDOW_HEIGHT, LAPTOP_HEIGHT]) {
+  test(`a long conversation reopens at its newest message in a window ${height} px high`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: LAPTOP_WIDTH, height });
+    await openWithAnAnswer(page);
+    const answers = chat(page).getByText(HELP_ANSWER);
+    for (let count = 2; count <= LONG_CONVERSATION; count += 1) {
+      await ask(page, HELP_QUESTION);
+      await expect(answers).toHaveCount(count);
+    }
+    await expect(answers.last()).toBeInViewport();
+    await page.keyboard.press("Escape");
+    await expect(chat(page)).toHaveCount(0);
+    await button(page).click();
+    await expect(answers.last()).toBeInViewport({ ratio: MOSTLY_VISIBLE });
+    await expect(answers.first()).not.toBeInViewport();
+  });
+}
 
 test("New chat and a reload each empty the conversation", async ({ page }) => {
   await openWithAnAnswer(page);

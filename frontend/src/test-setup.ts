@@ -12,7 +12,14 @@ const neverDark = (query: string): MediaQueryList =>
     removeEventListener: () => {},
   }) as unknown as MediaQueryList;
 
+class IdleResizeObserver implements ResizeObserver {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}
+
 beforeEach(async () => {
+  window.ResizeObserver = IdleResizeObserver;
   window.matchMedia = neverDark;
   URL.createObjectURL = () => TEST_OBJECT_URL;
   URL.revokeObjectURL = () => {};

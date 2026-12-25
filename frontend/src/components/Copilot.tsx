@@ -14,6 +14,10 @@ const SHOWN_FORMATTING = ["p", "strong", "em", "ul", "ol", "li", "br", "code"];
 
 const keepOpen = (event: Event) => event.preventDefault();
 
+function showNewest(list: HTMLElement | null) {
+  if (list) list.scrollTop = list.scrollHeight;
+}
+
 type QuestionBox = RefObject<HTMLTextAreaElement | null>;
 
 export function Copilot() {
@@ -76,9 +80,12 @@ function Conversation({ focusQuestion }: { focusQuestion: () => void }) {
   const { t } = useTranslation();
   const { messages, isWaiting, error, tryAgain } = useCopilot();
   const list = useRef<HTMLDivElement>(null);
+  useEffect(() => showNewest(list.current), [messages, isWaiting, error]);
   useEffect(() => {
-    if (list.current) list.current.scrollTop = list.current.scrollHeight;
-  }, [messages, isWaiting, error]);
+    const resizing = new ResizeObserver(() => showNewest(list.current));
+    if (list.current) resizing.observe(list.current);
+    return () => resizing.disconnect();
+  }, []);
   return (
     <div ref={list} className="copilot-messages">
       {messages.length === 0 && <p className="empty my-auto">{t("copilot.empty")}</p>}
