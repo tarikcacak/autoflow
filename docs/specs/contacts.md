@@ -9,6 +9,8 @@ Part of the [AutoFlow spec](../spec.md).
 | `suppliers` | name, kind (`auction`, `dealer`, `private`), country, contact_name, phone, email, notes |
 | `customers` | name, phone, email, city, notes |
 
+The [copilot](copilot.md) can use the names of suppliers and customers, and a supplier's kind and country. The other fields are never sent to it.
+
 ## API
 
 | Area | Endpoints |

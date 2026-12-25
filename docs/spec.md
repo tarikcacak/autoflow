@@ -19,6 +19,7 @@ This page is the summary. The detail is in one file per area. Read the ones your
 | [deals.md](specs/deals.md) | Leads, reservations, sales and deposits |
 | [contacts.md](specs/contacts.md) | Suppliers and customers |
 | [dashboard.md](specs/dashboard.md) | The dashboard's figures and panels |
+| [copilot.md](specs/copilot.md) | The chat that answers questions about using AutoFlow and about its records, and which data it can use |
 | [settings.md](specs/settings.md) | The Settings page, sample data, seeding and backups |
 | [language.md](specs/language.md) | English, German and Spanish, and the language picker |
 | [design.md](specs/design.md) | Page layout and header, form conventions, type, colour, tone, responsive layout and themes |
@@ -44,6 +45,7 @@ These shape the whole product. Each one is settled and the rest of this spec fol
 | 11 | Language is per browser | [language.md](specs/language.md) |
 | 12 | Supabase holds the data, Render runs the app | [platform.md](specs/platform.md) |
 | 13 | Every record says who added and changed it | [sign-in.md](specs/sign-in.md) |
+| 14 | The copilot answers questions and changes nothing | [copilot.md](specs/copilot.md) |
 
 ### Old section numbers
 
@@ -86,12 +88,13 @@ Everyone signs in with their own account and works on the same records. Everyone
 
 ## Constraints
 
-- **On the web, and online only.** The team shares one AutoFlow, hosted on Render with its data, files and sign-in on Supabase. It needs an internet connection (see [platform.md](specs/platform.md)). The tests run without one.
+- **On the web, and online only.** The team shares one AutoFlow, hosted on Render with its data, files and sign-in on Supabase. The copilot's answers come from an AI model through OpenRouter. AutoFlow needs an internet connection (see [platform.md](specs/platform.md)). The tests run without one.
 - **English, German and Spanish.** Every label and message is available in all three languages. English is the default, and the user picks the language in the page header (see [language.md](specs/language.md)).
 
 ## What success looks like
 
 - Anyone on the team can find any car and see its stage, location, costs and history in a few seconds.
+- Anyone on the team can ask where a car is, what it cost or how to do something, and get an answer that matches the app.
 - Moving a car to its next stage takes one drag or one click.
 - The owner can see stock value, profit and stuck cars without opening a spreadsheet.
 - The profit shown for a sold car matches its recorded costs and sale price exactly.
@@ -105,7 +108,7 @@ Once the company is using it:
 
 ## Scope
 
-AutoFlow is a web app for one company, shared by its team. It covers sign-in, search across every record, the car pipeline, costs and profit, suppliers, customers and leads, reservations and sales, shipments, documents and photos, a dashboard and settings.
+AutoFlow is a web app for one company, shared by its team. It covers sign-in, search across every record, the car pipeline, costs and profit, suppliers, customers and leads, reservations and sales, shipments, documents and photos, a dashboard, a copilot that answers questions, and settings.
 
 Not part of the product today:
 
@@ -115,6 +118,8 @@ Not part of the product today:
 - Moving the data in an existing local SQLite file or `data/uploads/` to Supabase
 - A command that restores a backup into Supabase
 - Email or push notifications
+- Saving copilot conversations, or searching through old ones
+- Changing records from the copilot, or asking it about contact details or notes
 - VIN decoding from an outside service
 - Generating invoices or contracts as PDFs
 - A public "cars for sale" website or a customer portal

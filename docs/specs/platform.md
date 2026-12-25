@@ -11,7 +11,7 @@ Part of the [AutoFlow spec](../spec.md).
 
 ## Hosting
 
-- **One web service** on Render's free plan: FastAPI serves the built frontend and the API from one address. `render.yaml` describes it. The Supabase settings are entered in Render and never written in that file.
+- **One web service** on Render's free plan: FastAPI serves the built frontend and the API from one address. `render.yaml` describes it. The Supabase and OpenRouter settings are entered in Render and never written in that file.
 - Migrations run when the service starts, in one transaction with the sample data for a new database. If either fails, nothing is saved and the service doesn't start. Two starts at the same time wait for each other, so only one fills a new database.
 - Render checks that the app is up by asking for the front page, because every API route needs a sign-in.
 - The free plan puts the service to sleep when nobody uses it, so the first page after a quiet spell can take about a minute.
@@ -25,10 +25,12 @@ Part of the [AutoFlow spec](../spec.md).
 | `SUPABASE_URL` | The Supabase project's address |
 | `SUPABASE_PUBLISHABLE_KEY` | The key the browser uses to sign in |
 | `SUPABASE_SECRET_KEY` | The key the backend uses to reach the uploaded files (`sb_secret_…`). It gets past all of Supabase's access rules |
+| `OPENROUTER_API_KEY` | The key the backend uses to ask OpenRouter for the copilot's answers |
+| `OPENROUTER_MODEL` | The model that answers, by its OpenRouter name, so it can be changed without changing the code |
 
 - On a computer they are in `.env`, which is gitignored. On Render they are entered in the service's settings.
-- The browser gets the project address and the publishable key from `GET /config.json`, which needs no sign-in and holds nothing else. The browser always asks for it afresh, never from its cache. The database address and the secret key never leave the backend.
-- If a setting is missing, the app doesn't start, and says which one. The tests need none of them.
+- The browser gets the project address and the publishable key from `GET /config.json`, which needs no sign-in and holds nothing else. The browser always asks for it afresh, never from its cache. The database address, the secret key and the OpenRouter settings never leave the backend.
+- If one of the first four settings is missing, the app doesn't start, and says which one. Without the OpenRouter settings it starts, and only the [copilot](copilot.md) doesn't work. The tests need none of them.
 - The app also doesn't start on the transaction pooler address (port 6543), because the database schema it works in would not be kept between transactions.
 
 ## Who can reach the app
@@ -45,7 +47,7 @@ Times are recorded in the company's timezone, Europe/Sarajevo, wherever the app 
 
 ## API conventions
 
-The API is JSON under `/api`. Every route needs a signed-in person and answers `401` without one. If the backend can't fetch Supabase's public signing keys to check a sign-in, it answers `503`, so a network fault signs nobody out. It also answers `503` when the file storage can't be reached. Text and numbers longer than the database can hold are refused as validation errors, in the address as well as in the body. Errors look like `{ "error": { "code", "message", "fields"? } }`. Rule violations return `409` and validation errors return `422`. The frontend sends the chosen language with every request in the `Accept-Language` header (`en`, `de` or `es`). The backend writes error messages, field messages and stage labels in that language, and falls back to English when the header is missing or names another language. Error `code`s, stage keys and every other value stay the same in every language. List endpoints accept `page`, `page_size` (default 25), `sort` and `order`, and return `{ items, total }`.
+The API is JSON under `/api`. Every route needs a signed-in person and answers `401` without one. If the backend can't fetch Supabase's public signing keys to check a sign-in, it answers `503`, so a network fault signs nobody out. It also answers `503` when the file storage can't be reached, or when the copilot can't be. Text and numbers longer than the database can hold are refused as validation errors, in the address as well as in the body. Errors look like `{ "error": { "code", "message", "fields"? } }`. Rule violations return `409` and validation errors return `422`. The frontend sends the chosen language with every request in the `Accept-Language` header (`en`, `de` or `es`). The backend writes error messages, field messages and stage labels in that language, and falls back to English when the header is missing or names another language. Error `code`s, stage keys and every other value stay the same in every language. List endpoints accept `page`, `page_size` (default 25), `sort` and `order`, and return `{ items, total }`.
 
 | Area | Endpoints |
 |------|-----------|
@@ -53,7 +55,7 @@ The API is JSON under `/api`. Every route needs a signed-in person and answers `
 
 Every request runs in a single transaction, so a write that changes more than one row, such as a pipeline move, a sale or a shipment move, is all-or-nothing. Moving, reserving, selling or cancelling a car locks its record first, and moving a shipment locks the shipment, so two people can't both make the same move. If two people save something that must be unique at the same moment, such as the same VIN, the second one gets `409`. The transaction commits before the response is sent, so the client's next request always sees the change.
 
-When more requests arrive than there are database connections, the extra ones wait their turn without blocking the others. A file download gives its connection back before the file is read, and the file is passed on in pieces, so it is never held whole in memory.
+When more requests arrive than there are database connections, the extra ones wait their turn without blocking the others. A file download gives its connection back before the file is read, and the file is passed on in pieces, so it is never held whole in memory. A copilot question gives its connection back before waiting for OpenRouter.
 
 When the frontend has been built (`npm run build`), the backend also serves the app itself. The app's own files load without a sign-in, so that the sign-in screen can be shown. They hold no company data.
 
@@ -69,7 +71,7 @@ The stack and commands are as described in `docs/TECH_STACK.md`. The libraries a
   - Recharts for the charts
   - React Hook Form with Zod for forms
   - Tailwind CSS with the brand tokens as theme variables
-  - Radix UI primitives for dialogs, menus (including the user menu) and tabs
+  - Radix UI primitives for dialogs, menus (including the user menu), the copilot's panel and tabs
   - `@fontsource/*` for the fonts
 - **Backend:**
   - FastAPI
