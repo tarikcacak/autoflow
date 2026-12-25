@@ -222,8 +222,9 @@ These need the real services, so they are left to the project's owner, and `npm 
 - **The guide:** `backend/app/copilot_guide/` holds how to use the app in each language. A test checks that every button it names exists.
 - **Header:** the search box shrinks at 1280 px, so the header of every main page stays on one row in every language. A shipment's page, which has more buttons, still takes two.
 - **Trying it without a key:** with `npm run dev:stand-in` the copilot gives set answers. Ask "Which stage is the RAV4 Hybrid in?" or "How do I add a car?", or put `[fail once]` in a question to see a failure.
-- **Tests:** 559 backend, 603 frontend and 51 end-to-end tests pass. Unit test coverage is 97% for the backend and 99% for the frontend. The copilot's backend tests also pass on a throwaway Postgres. `npm run check` passes.
+- **Tests:** 566 backend, 603 frontend and 51 end-to-end tests pass. Unit test coverage is 97% for the backend and 99% for the frontend. The copilot's backend tests also pass on a throwaway Postgres. `npm run check` passes.
 - **Fixed after the UI check:** on a computer, a long conversation reopened at its oldest messages. It now reopens at the newest.
+- **Fixed after the review:** the car lookup could list the oldest cars first when no sort was given. A database error during a lookup gave a plain 500 and wrote the searched text to the logs. It now shows the copilot's own message, and database errors no longer include the values of a query.
 
 ## Copilot: manual checks still to do
 

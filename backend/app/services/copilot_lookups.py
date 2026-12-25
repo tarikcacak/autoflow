@@ -1,3 +1,4 @@
+import re
 from collections import defaultdict
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
@@ -5,7 +6,7 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, ValidationError
 from sqlalchemy import Select, select
 from sqlalchemy.engine import Connection
 
@@ -30,6 +31,8 @@ SHORT_PAGE_SIZE = 10
 EVERY_LEAD_OF_A_CAR = 500
 NEWEST_CARS = 20
 CENTS = 100
+CONTROL_CHARACTERS = re.compile(r"[\x00-\x1f\x7f]")
+DEFAULT_ORDER = "asc"
 
 CAR_NAME_FIELDS = ("make", "model", "year")
 CAR_FIELDS = (
@@ -100,7 +103,15 @@ def _one_of(choices: Iterable[str]) -> Any:
     return Field(pattern=f"^({'|'.join(choices)})$")
 
 
-Text = Annotated[str, Field(max_length=LONG_TEXT_LENGTH)]
+def _without_control_characters(text: str) -> str:
+    if CONTROL_CHARACTERS.search(text):
+        raise ValueError("Control characters are not allowed.")
+    return text
+
+
+Text = Annotated[
+    str, Field(max_length=LONG_TEXT_LENGTH), AfterValidator(_without_control_characters)
+]
 RecordId = Annotated[int, Field(ge=1, le=MAX_WHOLE_NUMBER)]
 Stage = Annotated[str, _one_of(STAGE_KEYS)]
 ShipmentStage = Annotated[str, _one_of(SHIPMENT_STAGES)]
@@ -127,7 +138,7 @@ class FindCars(PagedArguments):
     year_from: WholeNumber | None = None
     year_to: WholeNumber | None = None
     sort_by: CarOrder | None = None
-    order: Literal["asc", "desc"] = "asc"
+    order: Literal["asc", "desc"] = DEFAULT_ORDER
 
 
 class GetCar(Arguments):
@@ -256,7 +267,7 @@ def _find_cars(conn: Connection, now: datetime, asked: FindCars) -> Results:
         status=asked.status,
         stuck=asked.stuck,
         sort=asked.sort_by,
-        order=asked.order,
+        order=asked.order if asked.sort_by else DEFAULT_ORDER,
         page_no=asked.page,
         page_size=PAGE_SIZE,
     )
@@ -460,9 +471,9 @@ class Lookup:
 
 LOOKUPS: dict[str, Lookup] = {
     "find_cars": Lookup(
-        "Finds cars, newest first unless sort_by is given. text matches the VIN or part of it, "
-        "the make, the model, or make and model together, but not the year. status is active "
-        "unless given: active cars are all that were not dropped, sold and delivered ones too. "
+        "Finds cars, newest first unless sort_by is given. order only applies together with "
+        "sort_by. text matches the VIN or part of it, the make, the model, or make and model "
+        "together, but not the year. status is active unless given: active cars are all that were not dropped, sold and delivered ones too. "
         "Use all to look for one particular car.",
         FindCars,
         _find_cars,

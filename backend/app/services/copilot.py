@@ -7,6 +7,7 @@ from pathlib import Path
 
 from anyio import Semaphore, fail_after
 from sqlalchemy.engine import Engine
+from sqlalchemy.exc import SQLAlchemyError
 from starlette.concurrency import run_in_threadpool
 
 from app.i18n import current_language, stage_label
@@ -77,7 +78,10 @@ class RecordReader:
 
     async def look_up(self, call: ToolCall) -> str:
         async with self.slots:
-            return await run_in_threadpool(self._read_and_roll_back, call)
+            try:
+                return await run_in_threadpool(self._read_and_roll_back, call)
+            except SQLAlchemyError:
+                raise ModelUnavailable from None
 
     def _read_and_roll_back(self, call: ToolCall) -> str:
         with self.engine.connect() as conn:

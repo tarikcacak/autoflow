@@ -5,6 +5,7 @@ from dataclasses import dataclass, field
 
 import httpx2
 import pytest
+from sqlalchemy.exc import OperationalError
 
 from app.i18n import LANGUAGES
 from app.openrouter import MissingModel, ModelMessage, ModelUnavailable
@@ -23,6 +24,7 @@ from tests.test_load_and_limits import CONCURRENT_REQUESTS
 
 ADDRESS = "/api/copilot"
 ANSWER = "It is in **Paid**."
+SEARCHED_NAME = "Amra Searched"
 SHORT_WAIT_SECONDS = 0.05
 LONG_WAIT_SECONDS = 5
 UNREACHABLE_TEXTS = {
@@ -220,6 +222,20 @@ def test_each_failure_has_its_own_error_in_every_language(
 def test_without_the_settings_the_copilot_is_not_set_up_and_the_rest_works(client):
     assert ask(client).json()["error"]["code"] == "copilot_not_set_up"
     assert client.get("/api/dashboard").status_code == 200
+
+
+def test_a_database_error_in_a_lookup_is_a_failure_that_logs_nothing_searched(
+    client_with, monkeypatch, caplog
+):
+    def fail(_conn, _now, _name, arguments: str) -> dict:
+        raise OperationalError("SELECT", {"name": arguments}, Exception("made up"))
+
+    monkeypatch.setattr(copilot, "run_lookup", fail)
+    model = ScriptedModel([asks_for(("find_customers", {"name": SEARCHED_NAME})), says(ANSWER)])
+    refused = ask(client_with(model))
+    assert refused.status_code == 503
+    assert refused.json()["error"]["code"] == "copilot_unavailable"
+    assert SEARCHED_NAME not in caplog.text
 
 
 def test_no_connection_is_held_while_waiting_for_the_model(small_pool):

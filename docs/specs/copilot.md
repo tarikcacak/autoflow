@@ -65,6 +65,7 @@ What the copilot looks up is sent to OpenRouter, which passes it to the company 
 ## When it can't answer
 
 - If OpenRouter can't be reached, refuses the request, has no provider that meets the data rule in decision 14 or takes longer than 60 seconds, the chat shows a message and keeps the question, with **Try again**. The rest of AutoFlow is not affected.
+- The same message shows when the database fails while the copilot looks something up. What was being looked up is never written to the logs.
 - If the OpenRouter settings are missing, AutoFlow still starts and the button is still there. Asking a question shows that the copilot is not set up.
 
 | English | German | Spanish |
@@ -86,7 +87,7 @@ What the copilot looks up is sent to OpenRouter, which passes it to the company 
 |------|-----------|
 | Copilot | `POST /copilot` `{messages}`: the conversation so far, ending with the new question. Returns `{answer}`. At most 20 messages, and at most 2,000 characters in a question |
 
-- It needs a signed-in person, like every route. It answers `503` when OpenRouter can't be reached or isn't set up, with a different error `code` for each.
+- It needs a signed-in person, like every route. It answers `503` when OpenRouter can't be reached, a lookup fails in the database or OpenRouter isn't set up, with one error `code` when it isn't set up and another for the rest.
 - The database connection is given back before the backend waits for OpenRouter, so a slow answer holds up nobody else.
 - The settings are in [platform.md](platform.md).
 

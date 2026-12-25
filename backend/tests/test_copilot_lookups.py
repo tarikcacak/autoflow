@@ -1,5 +1,6 @@
 import json
 from dataclasses import dataclass, field
+from datetime import timedelta
 
 import pytest
 
@@ -137,6 +138,23 @@ def test_cars_can_be_narrowed_down(api, look):
     assert ids(stuck=True) == ids(page=2) == ids(status="dropped") == []
 
 
+def test_cars_without_a_sort_are_newest_first_whatever_the_order(api, look, clock):
+    added = []
+    for _ in range(3):
+        added.append(api.car()["id"])
+        clock.now += timedelta(days=1)
+    for arguments in ({}, {"order": "asc"}, {"order": "desc"}):
+        found = look("find_cars", **arguments)["cars"]
+        assert [car["car_id"] for car in found] == added[::-1]
+
+
+def test_cars_can_be_sorted_both_ways(api, look):
+    old, new = api.car(year=2010)["id"], api.car(year=2020)["id"]
+    for order, expected in (("asc", [old, new]), ("desc", [new, old])):
+        found = look("find_cars", sort_by="year", order=order)["cars"]
+        assert [car["car_id"] for car in found] == expected
+
+
 def test_a_shipment_comes_with_its_cars(seeded, look):
     shown = seeded.client.get("/api/shipments").json()["items"]
     found = look("find_shipments")
@@ -208,6 +226,9 @@ def test_a_note_on_a_lead_is_no_way_to_find_it():
         ("find_cars", '{"stages": ["flying"]}', "stages"),
         ("find_customers", '{"phone": "061"}', "phone"),
         ("find_leads", '{"status": "asleep"}', "status"),
+        ("find_cars", '{"text": "Golf\\u0000"}', "Control characters"),
+        ("find_customers", '{"name": "Amra\\u0000"}', "Control characters"),
+        ("find_suppliers", '{"country": "Germany\\u0000"}', "Control characters"),
     ],
 )
 def test_a_lookup_that_cannot_run_says_why(engine, name, arguments, problem):
