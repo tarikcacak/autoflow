@@ -2,7 +2,7 @@
 
 The AutoFlow MVP from `docs/changes/mvp/plan.md` is built (phases 0–8), and `npm test` passes.
 
-The `multi-user` change (sign-in, search across every record and the user menu) is built too. Its tables and sample data are in Supabase, but **the manual checks aren't finished**: on 2026-12-23 the project had no storage bucket, so uploads can't work yet, and it had one account. Nothing records a run on Render. What is left to check is under "Multi-user: manual checks still to do".
+The `multi-user` change (sign-in, search across every record and the user menu) is built too. Its tables and sample data are in Supabase, but **the manual checks aren't finished**: on 2026-12-25 the project still had no storage bucket, so uploads can't work yet, and it had one account. Nothing records a run on Render. What is left to check is under "Multi-user: manual checks still to do".
 
 ## How to run it
 
@@ -188,8 +188,8 @@ These need the real services, so they are left to the project's owner, and `npm 
 
 1. Create a secret key in the dashboard and add it to the settings as `SUPABASE_SECRET_KEY`. Without it the app doesn't start. Also check the rest of "Before phase 1" in `docs/changes/multi-user/plan.md`: public sign-ups off, two people added, ES256 signing keys, the private bucket `autoflow-files`, and the session pooler address.
 2. Start the app and sign in as two people. Each one's name shows on what they add and change, and an uploaded photo opens.
-3. Search for a word with Š, Ö or Ñ in the wrong case. On Postgres the search relies on the `und-x-icu` collation. In Supabase's SQL editor, `select lower('ŠÖÑ' collate "und-x-icu")` should give `šöñ`.
-4. With the publishable key and a signed-in person's token, ask Supabase's own API for a table and for a file. It must give back no records and no files. The `autoflow` schema must not be under "Exposed schemas".
+3. Search for a word with Š, Ö or Ñ in the wrong case. On Postgres the search relies on the `und-x-icu` collation. The collation works there: on 2026-12-25 `select lower('ŠÖÑ' collate "und-x-icu")` gave `šöñ`. The search itself is still to try in the app.
+4. With the publishable key and a signed-in person's token, ask Supabase's own API for a table and for a file. It must give back no records and no files. The `autoflow` schema must not be under "Exposed schemas". On 2026-12-25 the `anon` and `authenticated` roles had no access to the schema, but the API itself wasn't tried.
 
 **Render**
 
@@ -236,6 +236,8 @@ These need a real OpenRouter key, so they are left to the project's owner. No te
 
 ## Still open
 
+- A NUL character in a list page's search, such as `GET /api/cars?q=%00`, gives a server error on Postgres. The copilot's lookups refuse it.
+- After New chat, a reload or signing out, the backend still finishes the copilot's question, up to 6 paid model calls. Only the key's spending limit caps this.
 - From the same check: on a phone the Costs, Leads and Inventory tables push key columns off screen.
 
 - Spec concern 6: the accountant should check one sample month of profit before "profit trusted" counts as met. VAT amounts are typed in, and the app does not calculate VAT.

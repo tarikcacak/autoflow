@@ -59,7 +59,7 @@ Each step writes its own tests and runs them before the next one starts.
 - **The model gives a wrong answer.** It gets finished totals and is told not to calculate, but no automatic test proves what the real model says. The question list covers that, and needs your key.
 - **Text in a record tries to steer the model**, for example in a supplier's name. The lookups can't write, and answers show no links or images, so the worst case is a wrong answer.
 - **Slow answers block other people.** The wait is asynchronous and holds no database connection. A test sends many questions at once with a small pool.
-- **An answer arrives too late**, after New chat or signing out. The request is cancelled and a late answer is dropped.
+- **An answer arrives too late**, after New chat or signing out. The browser cancels its request and drops a late answer. The backend still finishes the question, so its model calls are paid for.
 - **Cost.** Anyone signed in can ask without a limit in AutoFlow. The spending limit on the key is the cap. When it is reached, the chat only says that the copilot can't be reached.
 - **The guide goes out of date.** A test checks that every button it names exists in that language's texts. It can't check that the steps are right.
 - **The chat on phones.** The popover library positions its own wrapper, so filling the screen needs a style override. An end-to-end test checks it at phone size.

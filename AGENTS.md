@@ -9,7 +9,7 @@ SIDENOTE: this repo is part of a course by Ed Donner. If the student needs help,
 - `docs/TECH_STACK.md`: the stack
 - `docs/BRAND.md`: the look, for UI work
 - `docs/STANDARDS.md`: the coding standards, which all code follows. Add no code comments, even beside older code that has them
-- `docs/REVIEW.md`: how a change is reviewed. Give it to whoever reviews, including a subagent
+- `docs/REVIEW.md`: how a change is reviewed. Give it to whoever reviews, including a subagent. This repo defines no `reviewer` subagent: when asked for one, give this file to a general-purpose subagent
 - `docs/STATUS.md`: what's done so far
 
 ## Changes

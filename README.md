@@ -43,7 +43,17 @@ The header search finds cars, shipments, customers, suppliers and leads from any
 
 ### Copilot
 
-The chat button in the header answers questions such as "Which stage is the RAV4 in?" or "How do I reserve a car?", in English, German or Spanish. It looks the answer up in the records, changes nothing, and never uses contact details or notes.
+The chat button in the header opens a copilot that answers questions about the records and about using AutoFlow, in English, German or Spanish.
+
+![The copilot answering two questions over the dashboard](docs/screenshots/copilot.png)
+
+- **Ask about the records:** "Which stage is the RAV4 Hybrid in?", "Which cars are stuck?" or "What did we make on this car?" It looks the records up again for every question, and its totals follow the same rules as the screens.
+- **Ask how to do something:** "How do I reserve a car?" It answers from a guide to the app that is kept with the code.
+- **It changes nothing.** Asked to move or delete something, it explains how to do it in the app.
+- **What it sends:** the questions and the records it looks up go to an AI model through [OpenRouter](https://openrouter.ai/), using only providers that don't store them or train on them. Customer and supplier names are included. Contact details, notes, documents and photos are never looked up, but anything typed into the chat is sent as it is.
+- **The conversation isn't stored.** It stays while you move between pages, and is cleared by **New chat**, a reload or signing out.
+
+The copilot is optional. It needs the two OpenRouter settings under [Run it on Supabase](#run-it-on-supabase), and the rest of the app works without them.
 
 ### More screens
 
@@ -283,11 +293,12 @@ On Render's free plan the service sleeps when nobody uses it, so the first page 
 
 ## Status and limits
 
-The app is built, but the checks against the live Supabase and Render services aren't finished. [docs/STATUS.md](docs/STATUS.md) lists what is left.
+The app is built, but the checks against the live Supabase, Render and OpenRouter services aren't finished. [docs/STATUS.md](docs/STATUS.md) lists what is left.
 
 - Everyone who signs in can see and change everything. There are no roles.
 - People are added in Supabase. The app has no sign-up page or password reset.
 - It needs an internet connection, and backups are made by hand.
+- The copilot's answers come from an AI model and can be wrong. Its use is limited only by the spending limit on the OpenRouter key.
 - It doesn't create invoices or do tax reporting.
 
 ## Documentation
