@@ -25,7 +25,7 @@ Commands are npm scripts in a `package.json` at the repo root, with `frontend/` 
 - `npm run format` fixes the formatting
 - `npm run seed` resets the database to the sample data
 
-`docs/STATUS.md` says how to run the app. `README.md` is the course's own guide, so leave it as it is.
+`docs/STATUS.md` says how to run the app. `README.md` introduces the app, with screenshots from `docs/screenshots/`.
 
 Code checks use Prettier, ESLint (typescript-eslint, React Hooks, jsx-a11y) and tsc for the frontend, ruff and ty for the backend, and gitleaks for secrets. ESLint lives in its own npm project in `tools/lint/`, installed by `npm install`, because typescript-eslint needs TypeScript 6 while the frontend builds with TypeScript 7.
 

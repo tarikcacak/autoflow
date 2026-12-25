@@ -211,6 +211,10 @@ These need the real services, so they are left to the project's owner, and `npm 
 - The app refuses to start on the transaction pooler address.
 - Very large numbers in an address are validation errors instead of server errors.
 
+## README (2026-12-25)
+
+- Added `README.md`, with diagrams and screenshots. The screenshots in `docs/screenshots/` were taken with `npm run dev:stand-in`, so they show only sample data.
+
 ## Still open
 
 - From the same check: the page header wraps at 1280 px on several pages, and on a phone the Costs, Leads and Inventory tables push key columns off screen.
